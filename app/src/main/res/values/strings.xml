@@ -31,6 +31,8 @@
     <string name="widget_clock_label">Glass clock</string>
     <string name="widget_date_label">Glass date</string>
     <string name="widget_battery_label">Glass battery</string>
+    <string name="widget_weather_label">Glass weather</string>
+    <string name="widget_note_label">Glass note</string>
     <string name="charging">Charging</string>
     <string name="on_battery">On battery</string>
 
