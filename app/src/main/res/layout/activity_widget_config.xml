@@ -14,13 +14,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-light"
-            android:text="@string/cfg_title"
+            android:text="Widget design"
             android:textColor="@color/text_primary"
             android:textSize="28sp" />
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="170dp"
+            android:layout_height="180dp"
             android:layout_marginTop="16dp"
             android:background="@drawable/bg_preview"
             android:padding="12dp">
@@ -33,19 +33,45 @@
                 android:scaleType="fitCenter" />
         </FrameLayout>
 
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/cfg_styles"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <EditText
+            android:id="@+id/cfg_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:hint="Write your note"
+            android:inputType="textMultiLine"
+            android:maxLines="5"
+            android:minLines="2"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:layout_marginBottom="10dp"
-            android:text="@string/cfg_hint"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="6dp"
+            android:text="Move X and Y until the glass matches the spot where this widget sits on your home screen."
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/cfg_blur"
+            android:text="Blur"
             android:textColor="@color/text_primary" />
 
         <SeekBar
@@ -57,7 +83,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/cfg_tint"
+            android:text="Frost"
             android:textColor="@color/text_primary" />
 
         <SeekBar
@@ -69,7 +95,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/cfg_corner"
+            android:text="Corner"
             android:textColor="@color/text_primary" />
 
         <SeekBar
@@ -81,7 +107,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/cfg_x"
+            android:text="Position X"
             android:textColor="@color/text_primary" />
 
         <SeekBar
@@ -93,7 +119,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/cfg_y"
+            android:text="Position Y"
             android:textColor="@color/text_primary" />
 
         <SeekBar
@@ -107,6 +133,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="@string/btn_save" />
+            android:text="Save" />
     </LinearLayout>
 </ScrollView>
