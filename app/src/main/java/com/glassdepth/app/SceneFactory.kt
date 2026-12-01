@@ -118,7 +118,7 @@ object SceneFactory {
             )
         }
         c.drawCircle(cx, cy, r * 3.2f, halo)
-        c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = base })
+        c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = base })
     }
 
     private fun stars(c: Canvas, w: Float, maxY: Float, n: Int, r: Random) {
