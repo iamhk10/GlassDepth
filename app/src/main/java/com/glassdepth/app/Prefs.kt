@@ -13,6 +13,15 @@ data class GlassStyle(
     val posY: Int = 30      // 0..100, widget centre as % of screen height
 )
 
+/** Settings of the live wallpaper clock. */
+data class WallCfg(
+    val style: Int = 0,
+    val color: Int = 0xFFFFFFFF.toInt(),
+    val y: Int = 34,
+    val on: Boolean = true,
+    val parallax: Int = 60
+)
+
 object Prefs {
     private const val FILE = "glassdepth"
 
@@ -26,6 +35,8 @@ object Prefs {
             name.endsWith("ClockWidget") -> 22
             name.endsWith("DateWidget") -> 38
             name.endsWith("BatteryWidget") -> 52
+            name.endsWith("WeatherWidget") -> 62
+            name.endsWith("NoteWidget") -> 72
             else -> 30
         }
     }
@@ -54,24 +65,85 @@ object Prefs {
 
     fun clearWidget(c: Context, id: Int) {
         sp(c).edit()
-            .remove("w${id}_blur")
-            .remove("w${id}_tint")
-            .remove("w${id}_corner")
-            .remove("w${id}_x")
-            .remove("w${id}_y")
+            .remove("w${id}_blur").remove("w${id}_tint").remove("w${id}_corner")
+            .remove("w${id}_x").remove("w${id}_y").remove("w${id}_kind").remove("w${id}_note")
             .apply()
+    }
+
+    /** Which design (style index) a widget uses. */
+    fun widgetKind(c: Context, id: Int): Int = sp(c).getInt("w${id}_kind", 0)
+    fun setWidgetKind(c: Context, id: Int, v: Int) = sp(c).edit().putInt("w${id}_kind", v).apply()
+
+    fun noteText(c: Context, id: Int): String =
+        sp(c).getString("w${id}_note", "Tap to write a note") ?: ""
+
+    fun setNoteText(c: Context, id: Int, v: String) = sp(c).edit().putString("w${id}_note", v).apply()
+
+    // The gallery sets a style right before asking the launcher to pin a widget.
+    // The widget's setup screen then picks it up (valid for 2 minutes).
+    fun setPending(c: Context, providerClass: String, style: Int) {
+        sp(c).edit()
+            .putString("pending_cls", providerClass)
+            .putInt("pending_style", style)
+            .putLong("pending_time", System.currentTimeMillis())
+            .apply()
+    }
+
+    fun takePending(c: Context, providerClass: String): Int? {
+        val p = sp(c)
+        val ok = p.getString("pending_cls", null) == providerClass &&
+            System.currentTimeMillis() - p.getLong("pending_time", 0L) < 120_000L
+        val v = if (ok) p.getInt("pending_style", 0) else null
+        p.edit().remove("pending_cls").apply()
+        return v
     }
 
     // ---- live wallpaper ----
 
-    fun clockOn(c: Context): Boolean = sp(c).getBoolean("wp_clock_on", true)
-    fun setClockOn(c: Context, v: Boolean) = sp(c).edit().putBoolean("wp_clock_on", v).apply()
+    fun wall(c: Context): WallCfg {
+        val p = sp(c)
+        return WallCfg(
+            style = p.getInt("wp_style", 0),
+            color = p.getInt("wp_color", 0xFFFFFFFF.toInt()),
+            y = p.getInt("wp_clock_y", 34),
+            on = p.getBoolean("wp_clock_on", true),
+            parallax = p.getInt("wp_parallax", 60)
+        )
+    }
 
-    fun clockY(c: Context): Int = sp(c).getInt("wp_clock_y", 30)
-    fun setClockY(c: Context, v: Int) = sp(c).edit().putInt("wp_clock_y", v).apply()
+    fun saveWall(c: Context, w: WallCfg) {
+        sp(c).edit()
+            .putInt("wp_style", w.style)
+            .putInt("wp_color", w.color)
+            .putInt("wp_clock_y", w.y)
+            .putBoolean("wp_clock_on", w.on)
+            .putInt("wp_parallax", w.parallax)
+            .apply()
+    }
 
-    fun parallax(c: Context): Int = sp(c).getInt("wp_parallax", 60)
-    fun setParallax(c: Context, v: Int) = sp(c).edit().putInt("wp_parallax", v).apply()
+    // ---- weather ----
+
+    fun city(c: Context): String = sp(c).getString("city_name", "") ?: ""
+    fun lat(c: Context): Float = sp(c).getFloat("city_lat", 0f)
+    fun lon(c: Context): Float = sp(c).getFloat("city_lon", 0f)
+    fun hasCity(c: Context): Boolean = city(c).isNotEmpty()
+
+    fun saveCity(c: Context, name: String, lat: Float, lon: Float) {
+        sp(c).edit().putString("city_name", name).putFloat("city_lat", lat)
+            .putFloat("city_lon", lon).apply()
+    }
+
+    fun saveWeather(c: Context, temp: Int, feels: Int, code: Int, isDay: Boolean) {
+        sp(c).edit().putInt("wx_temp", temp).putInt("wx_feels", feels).putInt("wx_code", code)
+            .putBoolean("wx_day", isDay).putLong("wx_time", System.currentTimeMillis()).apply()
+    }
+
+    fun hasWeather(c: Context): Boolean = sp(c).getLong("wx_time", 0L) > 0L
+    fun wxTemp(c: Context): Int = sp(c).getInt("wx_temp", 0)
+    fun wxFeels(c: Context): Int = sp(c).getInt("wx_feels", 0)
+    fun wxCode(c: Context): Int = sp(c).getInt("wx_code", 0)
+    fun wxDay(c: Context): Boolean = sp(c).getBoolean("wx_day", true)
+    fun wxAgeMs(c: Context): Long = System.currentTimeMillis() - sp(c).getLong("wx_time", 0L)
 }
 
 /** Small helper so seek bar code stays readable. */
