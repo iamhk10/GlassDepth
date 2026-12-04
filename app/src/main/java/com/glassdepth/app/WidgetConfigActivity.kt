@@ -122,9 +122,9 @@ class WidgetConfigActivity : AppCompatActivity() {
             val on = i == styleIdx
             t.background = GradientDrawable().apply {
                 cornerRadius = dp(18).toFloat()
-                setColor(if (on) 0xFF7CE7FF.toInt() else 0x22FFFFFF)
+                setColor(if (on) 0xFF0A84FF.toInt() else 0x33787880)
             }
-            t.setTextColor(if (on) 0xFF00232B.toInt() else Color.WHITE)
+            t.setTextColor(Color.WHITE)
         }
     }
 
@@ -135,7 +135,13 @@ class WidgetConfigActivity : AppCompatActivity() {
 
     private fun renderPreview() {
         val size = GlassRenderer.sizeFor(this, widgetId)
-        val card = GlassRenderer.glassCard(this, size, currentStyle())
+        val ios = IosWidgetArt.isIos(kindIdx, styleIdx)
+        for (sb in listOf(seekBlur, seekTint, seekCorner, seekX, seekY)) {
+            sb.isEnabled = !ios
+            sb.alpha = if (ios) 0.3f else 1f
+        }
+        val card = if (ios) IosWidgetArt.card(this, size, kindIdx, 22)
+        else GlassRenderer.glassCard(this, size, currentStyle())
         WidgetArt.draw(this, Canvas(card), kindIdx, styleIdx, card.width.toFloat(), card.height.toFloat(), widgetId)
         preview.setImageBitmap(card)
     }

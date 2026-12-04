@@ -21,7 +21,8 @@ object SceneFactory {
 
     val NAMES = listOf(
         "Dusk peaks", "Pine night", "Desert gold", "Neon city",
-        "Ocean moon", "Aurora", "Crimson haze", "Mint hills"
+        "Ocean moon", "Aurora", "Crimson haze", "Mint hills",
+        "Rose dusk", "Deep space", "Snow peaks", "Sunset city"
     )
 
     fun build(id: Int, w: Int, h: Int): Pair<Bitmap, Bitmap> {
@@ -82,13 +83,41 @@ object SceneFactory {
                 fog(f, wf, hf)
                 ridge(f, wf, hf * 0.92f, hf * 0.05f, 11, "#120000")
             }
-            else -> {
+            7 -> {
                 sky(b, wf, hf, hf * 0.7f, "#D8F3DC", "#95D5B2", "#74C69D")
                 glow(b, wf * 0.7f, hf * 0.22f, wf * 0.16f, "#FFFFFF")
                 ridge(b, wf, hf * 0.70f, hf * 0.08f, 12, "#52B788")
                 ridge(f, wf, hf * 0.80f, hf * 0.09f, 13, "#2D6A4F")
                 ridge(f, wf, hf * 0.91f, hf * 0.07f, 14, "#1B4332")
             }
+            8 -> {
+                sky(b, wf, hf, hf * 0.75f, "#2D1B4E", "#B5446E", "#FF9E7A")
+                glow(b, wf * 0.3f, hf * 0.58f, wf * 0.18f, "#FFE3CC")
+                ridge(b, wf, hf * 0.70f, hf * 0.09f, 15, "#7A2E5C")
+                ridge(f, wf, hf * 0.82f, hf * 0.10f, 16, "#3A1740")
+                ridge(f, wf, hf * 0.92f, hf * 0.06f, 17, "#1B0A22")
+            }
+            9 -> {
+                sky(b, wf, hf, hf * 0.9f, "#000000", "#070820", "#15174A")
+                stars(b, wf, hf * 0.9f, 160, r)
+                glow(b, wf * 0.68f, hf * 0.30f, wf * 0.20f, "#7C8CFF")
+                ridge(f, wf, hf * 0.86f, hf * 0.06f, 18, "#0A0B24")
+                ridge(f, wf, hf * 0.94f, hf * 0.04f, 19, "#03030F")
+            }
+            10 -> {
+                sky(b, wf, hf, hf * 0.7f, "#A8C0FF", "#CFDBFF", "#EEF3FF")
+                glow(b, wf * 0.5f, hf * 0.26f, wf * 0.10f, "#FFFFFF")
+                ridge(b, wf, hf * 0.68f, hf * 0.14f, 20, "#B8C6EC")
+                ridge(f, wf, hf * 0.80f, hf * 0.12f, 21, "#6C7FA8")
+                ridge(f, wf, hf * 0.91f, hf * 0.08f, 22, "#2B3A5A")
+            }
+            11 -> {
+                sky(b, wf, hf, hf * 0.78f, "#3A1C71", "#FF5E62", "#FF9966")
+                glow(b, wf * 0.5f, hf * 0.64f, wf * 0.16f, "#FFF0C8")
+                skyline(b, wf, hf * 0.80f, hf * 0.14f, "#8B2C4A", false, r)
+                skyline(f, wf, hf * 0.92f, hf * 0.18f, "#1A0B1F", true, r)
+            }
+            else -> {}
         }
         return Pair(bg, fg)
     }

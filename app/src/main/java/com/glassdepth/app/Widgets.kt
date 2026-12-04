@@ -39,8 +39,13 @@ abstract class GlassWidgetProvider : AppWidgetProvider() {
 
     protected fun update(context: Context, mgr: AppWidgetManager, id: Int) {
         val size = GlassRenderer.sizeFor(context, id)
-        val card = GlassRenderer.glassCard(context, size, Prefs.widgetStyle(context, id))
-        mgr.updateAppWidget(id, buildViews(context, id, size, card, Prefs.widgetKind(context, id)))
+        val style = Prefs.widgetKind(context, id)
+        val card = if (IosWidgetArt.isIos(kind, style)) {
+            IosWidgetArt.card(context, size, kind, 22)
+        } else {
+            GlassRenderer.glassCard(context, size, Prefs.widgetStyle(context, id))
+        }
+        mgr.updateAppWidget(id, buildViews(context, id, size, card, style))
     }
 
     /** For widgets drawn entirely with a Canvas: glass + art in one bitmap. */
@@ -69,7 +74,7 @@ class ClockWidget : GlassWidgetProvider() {
 
     private val layouts = intArrayOf(
         R.layout.widget_clock_0, R.layout.widget_clock_1, R.layout.widget_clock_2,
-        R.layout.widget_clock_3, R.layout.widget_clock_4
+        R.layout.widget_clock_3, R.layout.widget_clock_4, R.layout.widget_clock_5
     )
 
     override fun buildViews(ctx: Context, id: Int, size: WidgetSize, card: Bitmap, style: Int): RemoteViews {

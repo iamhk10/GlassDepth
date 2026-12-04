@@ -19,6 +19,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.materialswitch.MaterialSwitch
 import kotlin.math.abs
 
 /** Opens the system screen that sets GlassDepth as the live wallpaper. */
@@ -106,6 +107,8 @@ class WallpaperPreviewActivity : AppCompatActivity() {
     private lateinit var depthView: DepthPreviewView
     private var cfg = WallCfg()
     private var sceneId = -1
+    private var userId = -1
+    private val whereChips = mutableListOf<TextView>()
     private var bg: Bitmap? = null
     private var fg: Bitmap? = null
     private val styleChips = mutableListOf<TextView>()
@@ -124,6 +127,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         setContentView(R.layout.activity_preview)
 
         sceneId = intent.getIntExtra("scene", -1)
+        userId = intent.getIntExtra("user", -1)
         cfg = Prefs.wall(this)
 
         depthView = findViewById(R.id.depth_view)
@@ -133,6 +137,11 @@ class WallpaperPreviewActivity : AppCompatActivity() {
 
         buildStyleChips()
         buildColorDots()
+        buildWhereChips()
+        findViewById<MaterialSwitch>(R.id.switch_depth).apply {
+            isChecked = cfg.depth
+            setOnCheckedChangeListener { _, on -> update(cfg.copy(depth = on)) }
+        }
 
         val seekY = findViewById<SeekBar>(R.id.seek_y)
         val seekTilt = findViewById<SeekBar>(R.id.seek_tilt)
@@ -170,6 +179,9 @@ class WallpaperPreviewActivity : AppCompatActivity() {
                 val pair = SceneFactory.build(sceneId, w, h)
                 b = pair.first
                 f = pair.second
+            } else if (userId >= 0) {
+                b = UserLibrary.loadBg(this, userId)
+                f = UserLibrary.loadFg(this, userId)
             } else {
                 b = WallpaperStore.loadBackground(this)
                 f = WallpaperStore.loadForeground(this)
@@ -208,9 +220,9 @@ class WallpaperPreviewActivity : AppCompatActivity() {
             val on = i == cfg.style
             t.background = GradientDrawable().apply {
                 cornerRadius = dp(18).toFloat()
-                setColor(if (on) 0xFF7CE7FF.toInt() else 0x22FFFFFF)
+                setColor(if (on) 0xFF0A84FF.toInt() else 0x33787880)
             }
-            t.setTextColor(if (on) 0xFF00232B.toInt() else Color.WHITE)
+            t.setTextColor(Color.WHITE)
         }
     }
 
@@ -228,13 +240,43 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         paintDots()
     }
 
+    private fun buildWhereChips() {
+        val row = findViewById<LinearLayout>(R.id.where)
+        listOf("Home", "Lock", "Both").forEachIndexed { i, name ->
+            val t = TextView(this).apply {
+                text = name
+                textSize = 13f
+                setPadding(dp(14), dp(6), dp(14), dp(6))
+                setOnClickListener { update(cfg.copy(where = i)); paintWhere() }
+            }
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.marginEnd = dp(8)
+            row.addView(t, lp)
+            whereChips.add(t)
+        }
+        paintWhere()
+    }
+
+    private fun paintWhere() {
+        whereChips.forEachIndexed { i, t ->
+            val on = i == cfg.where
+            t.background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(if (on) 0xFF0A84FF.toInt() else 0x33787880)
+            }
+            t.setTextColor(Color.WHITE)
+        }
+    }
+
     private fun paintDots() {
         colorDots.forEachIndexed { i, v ->
             val on = palette[i] == cfg.color
             v.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(palette[i])
-                setStroke(dp(if (on) 3 else 1), if (on) 0xFF7CE7FF.toInt() else 0x55FFFFFF)
+                setStroke(dp(if (on) 3 else 1), if (on) 0xFF0A84FF.toInt() else 0x55FFFFFF)
             }
         }
     }
@@ -242,7 +284,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
     private fun apply() {
         val b = bg
         Thread {
-            if (sceneId >= 0 && b != null) WallpaperStore.save(this, b, fg)
+            if ((sceneId >= 0 || userId >= 0) && b != null) WallpaperStore.save(this, b, fg)
             Prefs.saveWall(this, cfg)
             runOnUiThread {
                 WidgetUpdater.updateAll(this)

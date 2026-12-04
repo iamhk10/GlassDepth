@@ -54,6 +54,7 @@ object WidgetArt {
     private val SOFT = Color.argb(215, 255, 255, 255)
 
     fun draw(ctx: Context, c: Canvas, kind: Int, style: Int, w: Float, h: Float, id: Int) {
+        if (IosWidgetArt.draw(ctx, c, kind, style, w, h, id)) return
         when (kind) {
             0 -> clockPreview(c, style, w, h)
             1 -> date(c, style, w, h)
@@ -253,7 +254,7 @@ object WidgetArt {
         }
     }
 
-    private fun icon(c: Canvas, kind: Int, day: Boolean, cx: Float, cy: Float, r: Float) {
+    fun icon(c: Canvas, kind: Int, day: Boolean, cx: Float, cy: Float, r: Float) {
         val sun = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (day) Color.rgb(255, 205, 64) else Color.rgb(220, 226, 255) }
         val cloud = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(245, 255, 255, 255) }
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {

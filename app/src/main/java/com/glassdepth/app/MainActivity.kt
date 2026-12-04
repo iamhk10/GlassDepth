@@ -6,19 +6,15 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.ColorFilter
 import android.graphics.Color
 import android.graphics.Outline
-import android.graphics.Paint
-import android.graphics.PixelFormat
-import android.graphics.drawable.Drawable
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -28,10 +24,14 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.button.MaterialButton
 
+/**
+ * iPhone-style app shell: black screen, large titles, grouped dark cards,
+ * a segmented control on the wallpapers tab, translucent tab bar.
+ */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var pageWidgets: View
@@ -39,10 +39,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pageSettings: View
     private lateinit var photoStatus: TextView
     private lateinit var cityStatus: TextView
+    private lateinit var builtinBox: LinearLayout
+    private lateinit var mineBox: LinearLayout
+    private lateinit var segBuiltin: TextView
+    private lateinit var segMine: TextView
 
     private val white = Color.WHITE
-    private val soft = 0xB3FFFFFF.toInt()
-    private val accent = 0xFF7CE7FF.toInt()
+    private val gray = 0xFF8E8E93.toInt()
+    private val blue = 0xFF0A84FF.toInt()
+    private val card = 0xFF1C1C1E.toInt()
 
     private val picker = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -53,7 +58,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-        findViewById<View>(R.id.root).background = PinstripeDrawable(resources.displayMetrics.density)
+        findViewById<View>(R.id.root).setBackgroundColor(Color.BLACK)
 
         pageWidgets = findViewById(R.id.page_widgets)
         pageWall = findViewById(R.id.page_wall)
@@ -63,12 +68,19 @@ class MainActivity : AppCompatActivity() {
         buildWallPage(findViewById(R.id.list_wall))
         buildSettingsPage(findViewById(R.id.list_settings))
 
-        findViewById<BottomNavigationView>(R.id.nav).setOnItemSelectedListener { item ->
+        val nav = findViewById<BottomNavigationView>(R.id.nav)
+        nav.isItemActiveIndicatorEnabled = false
+        nav.setOnItemSelectedListener { item ->
             pageWidgets.visibility = if (item.itemId == R.id.nav_widgets) View.VISIBLE else View.GONE
             pageWall.visibility = if (item.itemId == R.id.nav_wall) View.VISIBLE else View.GONE
             pageSettings.visibility = if (item.itemId == R.id.nav_settings) View.VISIBLE else View.GONE
             true
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::mineBox.isInitialized) buildMine()
     }
 
     // ---------------- small UI helpers ----------------
@@ -79,13 +91,12 @@ class MainActivity : AppCompatActivity() {
         this.text = text
         textSize = sp
         setTextColor(color)
-        if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 
-    private fun roundBg(color: Int, radiusDp: Int) = GradientDrawable().apply {
+    private fun rounded(color: Int, radiusDp: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radiusDp).toFloat()
-        setStroke(dp(1), 0x22FFFFFF)
     }
 
     private fun lp(w: Int, h: Int, top: Int = 0, end: Int = 0, bottom: Int = 0) =
@@ -95,46 +106,86 @@ class MainActivity : AppCompatActivity() {
             bottomMargin = dp(bottom)
         }
 
-    private fun header(list: LinearLayout, title: String, sub: String) {
-        list.addView(label(title, 30f, white).apply {
-            typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
-        })
-        list.addView(label(sub, 14f, soft), lp(-1, -2, 4, 0, 8))
+    /** Large iOS title with a gray sub line. */
+    private fun largeTitle(list: LinearLayout, title: String, sub: String) {
+        list.addView(label(title, 34f, white, true).apply {
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }, lp(-1, -2, 0, 0, 0))
+        list.addView(label(sub, 15f, gray), lp(-1, -2, 2, 0, 6))
+    }
+
+    /** Small gray uppercase section header, like iOS grouped lists. */
+    private fun section(list: LinearLayout, title: String) {
+        list.addView(label(title.uppercase(), 13f, gray).apply {
+            setPadding(dp(16), 0, 0, 0)
+        }, lp(-1, -2, 22, 0, 6))
+    }
+
+    /** Inset grouped card with padding. */
+    private fun group(list: LinearLayout): LinearLayout {
+        val g = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(card, 12)
+            setPadding(dp(16), dp(12), dp(16), dp(14))
+        }
+        list.addView(g, lp(-1, -2))
+        return g
+    }
+
+    private fun bluePill(text: String, onClick: () -> Unit) = TextView(this).apply {
+        this.text = text
+        textSize = 16f
+        setTextColor(white)
+        setTypeface(typeface, Typeface.BOLD)
+        gravity = Gravity.CENTER
+        background = rounded(blue, 14)
+        setPadding(0, dp(14), 0, dp(14))
+        setOnClickListener { onClick() }
+    }
+
+    private fun grayPill(text: String, onClick: () -> Unit) = TextView(this).apply {
+        this.text = text
+        textSize = 16f
+        setTextColor(blue)
+        gravity = Gravity.CENTER
+        background = rounded(0xFF2C2C2E.toInt(), 14)
+        setPadding(0, dp(14), 0, dp(14))
+        setOnClickListener { onClick() }
     }
 
     // ---------------- widgets tab ----------------
 
     private fun buildWidgetsPage(list: LinearLayout) {
-        header(list, "Widgets", "Tap a design, then place it on your home screen.")
-        val tileW = (resources.displayMetrics.widthPixels - dp(40) - dp(12)) / 2
+        largeTitle(list, "Widgets", "Tap a design, then place it on your home screen.")
+        val tileW = (resources.displayMetrics.widthPixels - dp(32) - dp(12)) / 2
         WidgetCatalog.kinds.forEachIndexed { ki, kind ->
-            list.addView(label(kind.title, 18f, white, true), lp(-1, -2, 22))
+            section(list, kind.title)
             var row: LinearLayout? = null
             kind.styles.forEachIndexed { si, name ->
                 if (si % 2 == 0) {
                     row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                    list.addView(row, lp(-1, -2, 10))
+                    list.addView(row, lp(-1, -2, 0, 0, 12))
                 }
-                row?.addView(widgetTile(ki, si, name, tileW), lp(tileW, -2, 0, 12))
+                row?.addView(widgetTile(ki, si, name, tileW), lp(tileW, -2, 0, if (si % 2 == 0) 12 else 0))
             }
         }
     }
 
     private fun widgetTile(ki: Int, si: Int, name: String, tileW: Int): View {
         val kind = WidgetCatalog.kinds[ki]
-        val pw = tileW - dp(20)
+        val pw = tileW - dp(24)
         val ph = (pw / kind.aspects[si]).toInt().coerceAtLeast(dp(64))
-        val card = LinearLayout(this).apply {
+        val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(0xFF17171F.toInt(), 18)
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = rounded(card, 16)
+            setPadding(dp(12), dp(12), dp(12), dp(10))
             setOnClickListener { pin(ki, si) }
         }
-        card.addView(ImageView(this).apply {
+        box.addView(ImageView(this).apply {
             setImageBitmap(WidgetCatalog.preview(this@MainActivity, ki, si, pw, ph))
         }, LinearLayout.LayoutParams(pw, ph))
-        card.addView(label(name, 13f, soft).apply { setPadding(0, dp(8), 0, 0) })
-        return card
+        box.addView(label(name, 13f, white).apply { setPadding(0, dp(8), 0, 0) })
+        return box
     }
 
     private fun pin(ki: Int, si: Int) {
@@ -151,55 +202,85 @@ class MainActivity : AppCompatActivity() {
     // ---------------- wallpapers tab ----------------
 
     private fun buildWallPage(list: LinearLayout) {
-        header(list, "Depth wallpapers", "The clock sits behind the subject and moves as you tilt the phone.")
-        photoStatus = label("", 13f, accent)
-        list.addView(photoStatus, lp(-1, -2, 0, 0, 10))
+        largeTitle(list, "Wallpapers", "The clock sits behind the subject and moves as you tilt.")
 
+        // segmented control
+        val seg = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rounded(0xFF1C1C1E.toInt(), 10)
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+        }
+        segBuiltin = segButton("Built-in") { showSeg(0) }
+        segMine = segButton("My photos") { showSeg(1) }
+        seg.addView(segBuiltin, LinearLayout.LayoutParams(0, -2, 1f))
+        seg.addView(segMine, LinearLayout.LayoutParams(0, -2, 1f))
+        list.addView(seg, lp(-1, -2, 10, 0, 14))
+
+        builtinBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        mineBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        list.addView(builtinBox, lp(-1, -2))
+        list.addView(mineBox, lp(-1, -2))
+
+        buildBuiltin()
+        buildMine()
+        showSeg(0)
+    }
+
+    private fun segButton(text: String, onClick: () -> Unit) = TextView(this).apply {
+        this.text = text
+        textSize = 14f
+        gravity = Gravity.CENTER
+        setPadding(0, dp(8), 0, dp(8))
+        setOnClickListener { onClick() }
+    }
+
+    private fun showSeg(which: Int) {
+        builtinBox.visibility = if (which == 0) View.VISIBLE else View.GONE
+        mineBox.visibility = if (which == 1) View.VISIBLE else View.GONE
+        for ((i, t) in listOf(segBuiltin, segMine).withIndex()) {
+            val on = i == which
+            t.background = if (on) rounded(0xFF636366.toInt(), 8) else null
+            t.setTextColor(white)
+            t.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+        }
+    }
+
+    private fun tileSize(): Pair<Int, Int> {
         val dm = resources.displayMetrics
-        val tileW = (dm.widthPixels - dp(40) - dp(20)) / 3
-        val tileH = (tileW * dm.heightPixels.toFloat() / dm.widthPixels).toInt()
-        val thumbs = mutableListOf<ImageView>()
+        val w = (dm.widthPixels - dp(32) - dp(20)) / 3
+        return Pair(w, (w * dm.heightPixels.toFloat() / dm.widthPixels).toInt())
+    }
 
-        // tile 0: the user's own photo, the rest are built-in scenes
-        val total = SceneFactory.NAMES.size + 1
+    private fun clipRound(iv: ImageView) {
+        iv.scaleType = ImageView.ScaleType.CENTER_CROP
+        iv.background = rounded(card, 14)
+        iv.clipToOutline = true
+        iv.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, dp(14).toFloat())
+            }
+        }
+    }
+
+    private fun buildBuiltin() {
+        val (tileW, tileH) = tileSize()
+        val thumbs = mutableListOf<ImageView>()
         var row: LinearLayout? = null
-        for (i in 0 until total) {
-            if (i % 3 == 0) {
+        for (id in 0 until SceneFactory.NAMES.size) {
+            if (id % 3 == 0) {
                 row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                list.addView(row, lp(-1, -2, 0, 0, 12))
+                builtinBox.addView(row, lp(-1, -2, 0, 0, 12))
             }
             val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            if (i == 0) {
-                val add = FrameLayout(this).apply {
-                    background = roundBg(0xFF17171F.toInt(), 14)
-                    setOnClickListener {
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }
-                }
-                add.addView(label("+\nMy photo", 14f, white).apply { gravity = Gravity.CENTER },
-                    FrameLayout.LayoutParams(-1, -1))
-                tile.addView(add, LinearLayout.LayoutParams(tileW, tileH))
-                tile.addView(label("Your photo", 11f, soft).apply { setPadding(0, dp(4), 0, 0) })
-            } else {
-                val id = i - 1
-                val iv = ImageView(this).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    background = roundBg(0xFF17171F.toInt(), 14)
-                    clipToOutline = true
-                    outlineProvider = object : ViewOutlineProvider() {
-                        override fun getOutline(view: View, outline: Outline) {
-                            outline.setRoundRect(0, 0, view.width, view.height, dp(14).toFloat())
-                        }
-                    }
-                    setOnClickListener {
-                        startActivity(Intent(this@MainActivity, WallpaperPreviewActivity::class.java).putExtra("scene", id))
-                    }
-                }
-                thumbs.add(iv)
-                tile.addView(iv, LinearLayout.LayoutParams(tileW, tileH))
-                tile.addView(label(SceneFactory.NAMES[id], 11f, soft).apply { setPadding(0, dp(4), 0, 0) })
+            val iv = ImageView(this)
+            clipRound(iv)
+            iv.setOnClickListener {
+                startActivity(Intent(this, WallpaperPreviewActivity::class.java).putExtra("scene", id))
             }
-            row?.addView(tile, lp(tileW, -2, 0, if (i % 3 == 2) 0 else 10))
+            thumbs.add(iv)
+            tile.addView(iv, LinearLayout.LayoutParams(tileW, tileH))
+            tile.addView(label(SceneFactory.NAMES[id], 12f, gray).apply { setPadding(dp(2), dp(4), 0, 0) })
+            row?.addView(tile, lp(tileW, -2, 0, if (id % 3 == 2) 0 else 10))
         }
         loadThumbs(thumbs, tileH, tileW)
     }
@@ -213,14 +294,65 @@ class MainActivity : AppCompatActivity() {
                 val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 val c = Canvas(out)
                 c.drawBitmap(pair.first, 0f, 0f, null)
-                ClockPainter.draw(c, w.toFloat(), h.toFloat(), 0, "10", "42", "", Color.WHITE, h * 0.34f)
+                ClockPainter.draw(c, w.toFloat(), h.toFloat(), 6, "10", "42", "", Color.WHITE, h * 0.34f)
                 c.drawBitmap(pair.second, 0f, 0f, null)
                 runOnUiThread { views[id].setImageBitmap(out) }
             }
         }.start()
     }
 
-    /** decode -> cut out subject -> save -> open the preview */
+    /** "My photos": add button, status line and the saved photos grid. */
+    private fun buildMine() {
+        mineBox.removeAllViews()
+        mineBox.addView(bluePill("Add a photo") {
+            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }, lp(-1, -2, 0, 0, 8))
+        photoStatus = label("The subject is cut out on your phone. Nothing is uploaded.", 13f, gray)
+        mineBox.addView(photoStatus, lp(-1, -2, 0, 0, 14))
+
+        val ids = UserLibrary.ids(this)
+        if (ids.isEmpty()) {
+            mineBox.addView(label("No photos yet. Add one and it will show up here.", 14f, gray).apply {
+                gravity = Gravity.CENTER
+                background = rounded(card, 12)
+                setPadding(dp(16), dp(28), dp(16), dp(28))
+            }, lp(-1, -2))
+            return
+        }
+        val (tileW, tileH) = tileSize()
+        var row: LinearLayout? = null
+        ids.forEachIndexed { i, id ->
+            if (i % 3 == 0) {
+                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                mineBox.addView(row, lp(-1, -2, 0, 0, 12))
+            }
+            val iv = ImageView(this)
+            clipRound(iv)
+            iv.setOnClickListener {
+                startActivity(Intent(this, WallpaperPreviewActivity::class.java).putExtra("user", id))
+            }
+            iv.setOnLongClickListener {
+                AlertDialog.Builder(this)
+                    .setTitle("Delete this photo?")
+                    .setMessage("It is removed from My photos on this phone.")
+                    .setPositiveButton("Delete") { _, _ ->
+                        UserLibrary.delete(this, id)
+                        buildMine()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+                true
+            }
+            row?.addView(iv, lp(tileW, tileH, 0, if (i % 3 == 2) 0 else 10))
+            Thread {
+                val t = UserLibrary.thumb(this, id)
+                if (t != null) runOnUiThread { iv.setImageBitmap(t) }
+            }.start()
+        }
+        mineBox.addView(label("Tap to open. Press and hold to delete.", 12f, gray), lp(-1, -2, 0, 0, 0))
+    }
+
+    /** decode -> cut out subject -> save to My photos -> open the preview */
     private fun processPhoto(uri: Uri) {
         photoStatus.text = "Cutting out the subject…"
         Thread {
@@ -236,12 +368,12 @@ class MainActivity : AppCompatActivity() {
                 }
                 SubjectCutout.extract(bg) { fg ->
                     Thread {
-                        WallpaperStore.save(this, bg, fg)
+                        val id = UserLibrary.add(this, bg, fg)
                         runOnUiThread {
+                            buildMine()
                             photoStatus.text = if (fg != null) "Subject found. Depth effect is on."
                             else "No clear subject found, so this photo will be flat."
-                            WidgetUpdater.updateAll(this)
-                            startActivity(Intent(this, WallpaperPreviewActivity::class.java).putExtra("scene", -1))
+                            startActivity(Intent(this, WallpaperPreviewActivity::class.java).putExtra("user", id))
                         }
                     }.start()
                 }
@@ -252,38 +384,45 @@ class MainActivity : AppCompatActivity() {
     // ---------------- settings tab ----------------
 
     private fun buildSettingsPage(list: LinearLayout) {
-        header(list, "Settings", "Everything stays on your phone. No account, no ads.")
+        largeTitle(list, "Settings", "Everything stays on your phone. No account, no ads.")
 
-        list.addView(label("Weather city", 18f, white, true), lp(-1, -2, 18))
-        list.addView(label("Used by the weather widget. Weather comes from Open-Meteo, which is free.", 13f, soft), lp(-1, -2, 2, 0, 8))
+        section(list, "Weather city")
+        val g1 = group(list)
+        g1.addView(label("Used by the weather widget. Weather comes from Open-Meteo, which is free.", 13f, gray), lp(-1, -2, 0, 0, 10))
         val input = EditText(this).apply {
             hint = "City name"
-            setHintTextColor(soft)
+            setHintTextColor(gray)
             setTextColor(white)
             setSingleLine()
+            background = rounded(0xFF2C2C2E.toInt(), 10)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
-        list.addView(input, lp(-1, -2))
-        val search = MaterialButton(this).apply { text = "Search and save" }
-        list.addView(search, lp(-1, -2, 8))
-        cityStatus = label(if (Prefs.hasCity(this)) "Saved: ${Prefs.city(this)}" else "No city yet", 13f, accent)
-        list.addView(cityStatus, lp(-1, -2, 8))
-        search.setOnClickListener { searchCity(input.text.toString().trim()) }
+        g1.addView(input, lp(-1, -2))
+        g1.addView(bluePill("Search and save") { searchCity(input.text.toString().trim()) }, lp(-1, -2, 10))
+        cityStatus = label(if (Prefs.hasCity(this)) "Saved: ${Prefs.city(this)}" else "No city yet", 13f, blue)
+        g1.addView(cityStatus, lp(-1, -2, 8))
 
-        list.addView(label("Battery", 18f, white, true), lp(-1, -2, 28))
-        list.addView(label("If widgets update late or the wallpaper stops, set GlassDepth to unrestricted battery use.", 13f, soft), lp(-1, -2, 2, 0, 8))
-        val battery = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
-            .apply { text = "Open battery settings" }
-        battery.setOnClickListener {
+        section(list, "Lock screen clock")
+        val g2 = group(list)
+        g2.addView(label(
+            "Your phone draws its own clock on the lock screen, so two clocks can show. " +
+                "In the wallpaper editor pick Clock on: Home to keep only the phone clock, " +
+                "or turn the phone's lock screen clock off and pick Lock or Both.", 13f, gray))
+
+        section(list, "Battery")
+        val g3 = group(list)
+        g3.addView(label("If widgets update late or the wallpaper stops, set GlassDepth to unrestricted battery use.", 13f, gray), lp(-1, -2, 0, 0, 10))
+        g3.addView(grayPill("Open battery settings") {
             try {
                 startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             } catch (e: ActivityNotFoundException) {
                 startActivity(Intent(Settings.ACTION_SETTINGS))
             }
-        }
-        list.addView(battery, lp(-1, -2))
+        }, lp(-1, -2))
 
-        list.addView(label("About", 18f, white, true), lp(-1, -2, 28))
-        list.addView(label("GlassDepth 1.0. Free forever, no ads, no tracking. Photos are cut out on your phone and never uploaded.", 13f, soft), lp(-1, -2, 2))
+        section(list, "About")
+        val g4 = group(list)
+        g4.addView(label("GlassDepth 2.0. Free forever, no ads, no tracking. Photos are cut out on your phone and never uploaded.", 13f, gray))
     }
 
     private fun searchCity(name: String) {
@@ -309,29 +448,4 @@ class MainActivity : AppCompatActivity() {
             }
         }.start()
     }
-}
-
-/** Dark background with very faint vertical lines. */
-private class PinstripeDrawable(density: Float) : Drawable() {
-    private val bg = Paint().apply { color = 0xFF0B0B10.toInt() }
-    private val line = Paint().apply {
-        color = 0x0DFFFFFF
-        strokeWidth = maxOf(1f, density)
-    }
-    private val step = 5f * density
-
-    override fun draw(canvas: Canvas) {
-        val b = bounds
-        canvas.drawRect(b, bg)
-        var x = b.left.toFloat()
-        while (x < b.right) {
-            canvas.drawLine(x, b.top.toFloat(), x, b.bottom.toFloat(), line)
-            x += step
-        }
-    }
-
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(colorFilter: ColorFilter?) {}
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity(): Int = PixelFormat.OPAQUE
 }

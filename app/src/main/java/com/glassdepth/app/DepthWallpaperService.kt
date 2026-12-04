@@ -1,8 +1,13 @@
 package com.glassdepth.app
 
+import android.app.KeyguardManager
+import android.app.WallpaperManager
+import android.content.Context
 import android.graphics.Canvas
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import kotlin.math.abs
@@ -26,6 +31,27 @@ class DepthWallpaperService : WallpaperService() {
         private var visible = false
         private var cfg = WallCfg()
         private var loadedStamp = -1L
+
+        // The phone draws its own clock on the lock screen. We know which screen we are on,
+        // so the user can choose where this wallpaper's clock shows (no double clock).
+        private val keyguard = applicationContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        private var onLock = false
+        private var lastLockCheck = 0L
+
+        private fun readLock(): Boolean {
+            if (Build.VERSION.SDK_INT >= 34) {
+                val f = getWallpaperFlags()
+                if (f == WallpaperManager.FLAG_LOCK) return true
+                if (f == WallpaperManager.FLAG_SYSTEM) return false
+            }
+            return keyguard.isKeyguardLocked
+        }
+
+        private fun clockVisible(): Boolean = when (cfg.where) {
+            0 -> !onLock
+            1 -> onLock
+            else -> true
+        }
 
         private var curX = 0f
         private var curY = 0f
@@ -52,6 +78,7 @@ class DepthWallpaperService : WallpaperService() {
             this.visible = visible
             handler.removeCallbacks(frame)
             if (visible) {
+                onLock = readLock()
                 reloadIfNeeded()
                 tilt.start()
                 handler.post(frame)
@@ -87,6 +114,15 @@ class DepthWallpaperService : WallpaperService() {
         }
 
         private fun step() {
+            val now = SystemClock.uptimeMillis()
+            if (now - lastLockCheck > 400L) {
+                lastLockCheck = now
+                val l = readLock()
+                if (l != onLock) {
+                    onLock = l
+                    needsRedraw = true
+                }
+            }
             curX += (tilt.x - curX) * 0.25f
             curY += (tilt.y - curY) * 0.25f
             val moved = abs(curX - lastDrawX) > 0.002f || abs(curY - lastDrawY) > 0.002f
@@ -109,7 +145,7 @@ class DepthWallpaperService : WallpaperService() {
             }
             val canvas = locked ?: return
             try {
-                renderer.draw(canvas, cfg, curX, curY)
+                renderer.draw(canvas, cfg.copy(on = cfg.on && clockVisible()), curX, curY)
             } finally {
                 holder.unlockCanvasAndPost(canvas)
             }

@@ -21,20 +21,20 @@ object WidgetCatalog {
 
     val kinds = listOf(
         WidgetKind("Clock", ClockWidget::class.java,
-            listOf("Light", "Stack", "Tall", "Script", "Analog"),
-            listOf(2.1f, 1f, 2.1f, 2.1f, 1f)),
+            listOf("Light", "Stack", "Tall", "Script", "Analog", "iOS Analog"),
+            listOf(2.1f, 1f, 2.1f, 2.1f, 1f, 1f)),
         WidgetKind("Date", DateWidget::class.java,
-            listOf("Big day", "Month", "Line"),
-            listOf(1f, 1f, 2.1f)),
+            listOf("Big day", "Month", "Line", "iOS Calendar"),
+            listOf(1f, 1f, 2.1f, 1f)),
         WidgetKind("Battery", BatteryWidget::class.java,
-            listOf("Bar", "Ring", "Segments"),
-            listOf(2.1f, 1f, 2.1f)),
+            listOf("Bar", "Ring", "Segments", "iOS Ring"),
+            listOf(2.1f, 1f, 2.1f, 1f)),
         WidgetKind("Weather", WeatherWidget::class.java,
-            listOf("Pill", "Card"),
-            listOf(2.1f, 1.5f)),
+            listOf("Pill", "Card", "iOS Blue"),
+            listOf(2.1f, 1.5f, 1.5f)),
         WidgetKind("Note", NoteWidget::class.java,
-            listOf("Note", "Quote"),
-            listOf(1.4f, 1.4f))
+            listOf("Note", "Quote", "iOS Notes"),
+            listOf(1.4f, 1.4f, 1.4f))
     )
 
     fun indexOf(providerClassName: String): Int =
@@ -47,6 +47,11 @@ object WidgetCatalog {
         val d = ctx.resources.displayMetrics.density
         val r = 22f * d
         val rect = RectF(1f, 1f, wPx - 1f, hPx - 1f)
+        if (IosWidgetArt.isIos(kind, style)) {
+            IosWidgetArt.background(c, kind, wPx.toFloat(), hPx.toFloat(), r)
+            WidgetArt.draw(ctx, c, kind, style, wPx.toFloat(), hPx.toFloat(), -1)
+            return bmp
+        }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(60, 255, 255, 255) }
         c.drawRoundRect(rect, r, r, fill)
         val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {

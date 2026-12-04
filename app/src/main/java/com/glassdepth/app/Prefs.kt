@@ -19,7 +19,9 @@ data class WallCfg(
     val color: Int = 0xFFFFFFFF.toInt(),
     val y: Int = 34,
     val on: Boolean = true,
-    val parallax: Int = 60
+    val parallax: Int = 60,
+    val where: Int = 0,      // 0 = home screen only, 1 = lock screen only, 2 = both
+    val depth: Boolean = true // subject cutout in front of the clock
 )
 
 object Prefs {
@@ -107,7 +109,9 @@ object Prefs {
             color = p.getInt("wp_color", 0xFFFFFFFF.toInt()),
             y = p.getInt("wp_clock_y", 34),
             on = p.getBoolean("wp_clock_on", true),
-            parallax = p.getInt("wp_parallax", 60)
+            parallax = p.getInt("wp_parallax", 60),
+            where = p.getInt("wp_where", 0),
+            depth = p.getBoolean("wp_depth", true)
         )
     }
 
@@ -118,6 +122,8 @@ object Prefs {
             .putInt("wp_clock_y", w.y)
             .putBoolean("wp_clock_on", w.on)
             .putInt("wp_parallax", w.parallax)
+            .putInt("wp_where", w.where)
+            .putBoolean("wp_depth", w.depth)
             .apply()
     }
 

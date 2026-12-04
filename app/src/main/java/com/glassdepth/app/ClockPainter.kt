@@ -13,7 +13,7 @@ import android.graphics.Typeface
  */
 object ClockPainter {
 
-    val NAMES = listOf("Tall", "Stack", "Fade", "Thin", "Script", "Glass")
+    val NAMES = listOf("Tall", "Stack", "Fade", "Thin", "Script", "Glass", "iOS", "iOS serif")
     const val GLASS = 5
 
     private fun paint(face: String, style: Int = Typeface.NORMAL) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -37,8 +37,26 @@ object ClockPainter {
             1 -> stack(canvas, w, hh, mm, date, color, cy)
             2 -> fade(canvas, w, "$hh$mm", date, color, cy)
             3 -> thin(canvas, w, "$hh:$mm", date, color, cy)
+            6 -> ios(canvas, w, "$hh:$mm", date, color, cy, "sans-serif-black", Typeface.NORMAL)
+            7 -> ios(canvas, w, "$hh:$mm", date, color, cy, "serif", Typeface.BOLD)
             else -> script(canvas, w, "$hh:$mm", date, color, cy)
         }
+    }
+
+    /** Lock screen look: small date line on top, one big heavy time line below. */
+    private fun ios(
+        c: Canvas, w: Float, time: String, date: String, color: Int, cy: Float, face: String, st: Int
+    ) {
+        val p = paint(face, st).apply { this.color = color }
+        fit(p, time, w * 0.80f)
+        p.textSize = p.textSize.coerceAtMost(w * 0.30f)
+        val base = cy + p.textSize * 0.35f
+        c.drawText(time, w / 2f, base, p)
+        val d = paint("sans-serif-medium").apply {
+            this.color = Color.argb(225, Color.red(color), Color.green(color), Color.blue(color))
+        }
+        d.textSize = w * 0.050f
+        c.drawText(date, w / 2f, base - p.textSize * 0.92f, d)
     }
 
     private fun tall(c: Canvas, w: Float, time: String, date: String, color: Int, cy: Float) {

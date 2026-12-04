@@ -151,7 +151,7 @@ class DepthRenderer(private val ctx: Context) {
             }
         }
 
-        fg?.let {
+        fg?.takeIf { cfg.depth }?.let {
             canvas.save()
             canvas.translate(tx * shift, ty * shift)
             canvas.drawBitmap(it, null, bgBase, bitmapPaint)
