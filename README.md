@@ -58,3 +58,15 @@ Android does not tell a widget where it sits on the home screen. So each widget 
 
 ## Ideas for next versions
 Weather widget (Open-Meteo, free), lock-screen support, tap ripple on the glass, downloadable wallpaper packs from GitHub Releases, true depth map for smoother 3D.
+
+## Updates (the "new update available" popup)
+Every run of the "Build APK" workflow publishes a GitHub Release named `build-N` with the APK.
+The app reads the latest release when it opens (at most every 6 hours) and shows a popup if N is newer than the installed build.
+Before each build, edit `RELEASE_NOTES.md`: its text is shown in the popup.
+
+Requirements:
+- the repo must be **public** (the app reads the release without a login),
+- add the 4 signing secrets (KEYSTORE_B64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD), otherwise every build gets a different debug key and Android refuses to install an update over the old app.
+
+## Online wallpapers
+New wallpapers are added by uploading files to the `catalog/` folder. See `catalog/README.md`. No app update needed.
