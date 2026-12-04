@@ -294,7 +294,11 @@ class MainActivity : AppCompatActivity() {
                 val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 val c = Canvas(out)
                 c.drawBitmap(pair.first, 0f, 0f, null)
-                ClockPainter.draw(c, w.toFloat(), h.toFloat(), 6, "10", "42", "", Color.WHITE, h * 0.34f)
+                val look = SceneFactory.look(id)
+                ClockPainter.draw(
+                    c, w.toFloat(), h.toFloat(), look.style, "10", "42", "Fri, 04 Dec",
+                    look.color, h * look.y / 100f
+                )
                 c.drawBitmap(pair.second, 0f, 0f, null)
                 runOnUiThread { views[id].setImageBitmap(out) }
             }
@@ -422,7 +426,47 @@ class MainActivity : AppCompatActivity() {
 
         section(list, "About")
         val g4 = group(list)
-        g4.addView(label("GlassDepth 2.0. Free forever, no ads, no tracking. Photos are cut out on your phone and never uploaded.", 13f, gray))
+        g4.addView(label("GlassDepth 2.1", 17f, white, true))
+        g4.addView(label("Free forever, no ads, no tracking. Photos are cut out on your phone and never uploaded.", 13f, gray), lp(-1, -2, 4))
+
+        section(list, "Developer")
+        val dev = group(list)
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(TextView(this).apply {
+            text = "HK"
+            textSize = 18f
+            setTextColor(white)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(blue)
+            }
+        }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(14) })
+        val who = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        who.addView(label("Himanshu Kumar Sah", 17f, white, true))
+        who.addView(label("EEE student · Hardware, AI and exploration", 13f, gray), lp(-1, -2, 2))
+        top.addView(who, LinearLayout.LayoutParams(0, -2, 1f))
+        dev.addView(top)
+        dev.addView(label(
+            "I build free apps for everyone. GlassDepth is made with Kotlin, ML Kit and Open-Meteo, " +
+                "and it works fully on your phone with no server and no account.", 13f, gray), lp(-1, -2, 12))
+        dev.addView(grayPill("GitHub · iamhk10") { openLink("https://github.com/iamhk10") }, lp(-1, -2, 12))
+        dev.addView(label("Found a bug or want a new wallpaper or widget? Send it on GitHub. Every idea is welcome.", 12f, gray), lp(-1, -2, 10))
+        list.addView(label("Made in India with love for Android", 12f, gray).apply {
+            gravity = Gravity.CENTER
+        }, lp(-1, -2, 18, 0, 8))
+    }
+
+    private fun openLink(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, url, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun searchCity(name: String) {

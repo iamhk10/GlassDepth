@@ -129,6 +129,11 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         sceneId = intent.getIntExtra("scene", -1)
         userId = intent.getIntExtra("user", -1)
         cfg = Prefs.wall(this)
+        if (sceneId >= 0) {
+            // every built-in scene opens with its own clock look; the user can still change it
+            val look = SceneFactory.look(sceneId)
+            cfg = cfg.copy(style = look.style, color = look.color, y = look.y, on = true)
+        }
 
         depthView = findViewById(R.id.depth_view)
         depthView.cfg = cfg

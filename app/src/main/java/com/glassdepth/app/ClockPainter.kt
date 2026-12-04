@@ -13,7 +13,8 @@ import android.graphics.Typeface
  */
 object ClockPainter {
 
-    val NAMES = listOf("Tall", "Stack", "Fade", "Thin", "Script", "Glass", "iOS", "iOS serif")
+    val NAMES = listOf("Tall", "Stack", "Fade", "Thin", "Script", "Glass", "iOS", "iOS serif",
+        "Tall fill", "Split", "Outline stack", "Pixel", "Tilt")
     const val GLASS = 5
 
     private fun paint(face: String, style: Int = Typeface.NORMAL) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -39,8 +40,120 @@ object ClockPainter {
             3 -> thin(canvas, w, "$hh:$mm", date, color, cy)
             6 -> ios(canvas, w, "$hh:$mm", date, color, cy, "sans-serif-black", Typeface.NORMAL)
             7 -> ios(canvas, w, "$hh:$mm", date, color, cy, "serif", Typeface.BOLD)
+            8 -> tallFill(canvas, w, hh + mm, date, color, cy)
+            9 -> split(canvas, w, hh, mm, date, color, cy)
+            10 -> outlineStack(canvas, w, hh, mm, date, color, cy)
+            11 -> pixel(canvas, w, hh, mm, date, color, cy)
+            12 -> tilt(canvas, w, "$hh:$mm", date, color, cy)
             else -> script(canvas, w, "$hh:$mm", date, color, cy)
         }
+    }
+
+    private fun rgba(color: Int, a: Int) = Color.argb(a, Color.red(color), Color.green(color), Color.blue(color))
+
+    /** Tall solid digits that fade towards the bottom, small date line on top. */
+    private fun tallFill(c: Canvas, w: Float, time: String, date: String, color: Int, cy: Float) {
+        val p = paint("sans-serif-condensed", Typeface.BOLD)
+        fit(p, time, w * 0.76f)
+        val sy = 2.5f
+        val top = cy - p.textSize * 0.36f * sy
+        val bottom = cy + p.textSize * 0.36f * sy
+        p.shader = LinearGradient(0f, top, 0f, bottom, color, rgba(color, 70), Shader.TileMode.CLAMP)
+        c.save()
+        c.scale(1f, sy, 0f, cy)
+        c.drawText(time, w / 2f, cy + p.textSize * 0.36f, p)
+        c.restore()
+        val d = paint("sans-serif-medium").apply { this.color = rgba(color, 230) }
+        d.textSize = w * 0.045f
+        c.drawText(date, w / 2f, top - w * 0.03f, d)
+    }
+
+    /** One line: hours solid, minutes outlined. */
+    private fun split(c: Canvas, w: Float, hh: String, mm: String, date: String, color: Int, cy: Float) {
+        val fill = paint("sans-serif-condensed", Typeface.BOLD).apply {
+            this.color = color
+            textAlign = Paint.Align.LEFT
+        }
+        fit(fill, hh + mm, w * 0.86f)
+        val line = Paint(fill).apply {
+            this.style = Paint.Style.STROKE
+            strokeWidth = w * 0.008f
+        }
+        val hw = fill.measureText(hh)
+        val total = fill.measureText(hh + mm)
+        val x0 = (w - total) / 2f
+        val sy = 1.9f
+        val base = cy + fill.textSize * 0.36f
+        c.save()
+        c.scale(1f, sy, 0f, cy)
+        c.drawText(hh, x0, base, fill)
+        c.drawText(mm, x0 + hw, base, line)
+        c.restore()
+        val d = paint("sans-serif-medium").apply { this.color = rgba(color, 230) }
+        d.textSize = w * 0.04f
+        c.drawText(date, w / 2f, cy - fill.textSize * 0.36f * sy - w * 0.03f, d)
+    }
+
+    /** Hours above minutes, both just outlines. */
+    private fun outlineStack(c: Canvas, w: Float, hh: String, mm: String, date: String, color: Int, cy: Float) {
+        val p = paint("sans-serif-black").apply {
+            this.style = Paint.Style.STROKE
+            this.color = color
+        }
+        fit(p, "00", w * 0.56f)
+        p.strokeWidth = w * 0.009f
+        val b1 = cy - p.textSize * 0.06f
+        val b2 = b1 + p.textSize * 0.86f
+        c.drawText(hh, w / 2f, b1, p)
+        c.drawText(mm, w / 2f, b2, p)
+        val d = paint("sans-serif-medium").apply { this.color = rgba(color, 230); letterSpacing = 0.2f }
+        d.textSize = w * 0.038f
+        c.drawText(date.uppercase(), w / 2f, b2 + w * 0.09f, d)
+    }
+
+    private val FONT = arrayOf(
+        "111101101101111", "010110010010111", "111001111100111", "111001111001111",
+        "101101111001001", "111100111001111", "111100111101111", "111001001001001",
+        "111101111101111", "111101111001111"
+    )
+
+    /** Dot matrix digits, hours above minutes. */
+    private fun pixel(c: Canvas, w: Float, hh: String, mm: String, date: String, color: Int, cy: Float) {
+        val cell = w * 0.64f / 7f
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        val x0 = (w - cell * 7f) / 2f
+        val y0 = cy - cell * 6f
+        fun block(txt: String, top: Float) {
+            for ((i, ch) in txt.withIndex()) {
+                val g = FONT[(ch - '0').coerceIn(0, 9)]
+                for (row in 0 until 5) for (col in 0 until 3) {
+                    if (g[row * 3 + col] == '1') {
+                        val cx = x0 + (i * 4 + col + 0.5f) * cell
+                        val cyy = top + (row + 0.5f) * cell
+                        c.drawCircle(cx, cyy, cell * 0.44f, dot)
+                    }
+                }
+            }
+        }
+        block(hh, y0)
+        block(mm, y0 + cell * 7f)
+        val d = paint("sans-serif-medium").apply { this.color = rgba(color, 230); letterSpacing = 0.2f }
+        d.textSize = w * 0.04f
+        c.drawText(date.uppercase(), w / 2f, y0 - cell * 0.8f, d)
+    }
+
+    /** Heavy time on a slant, date above. */
+    private fun tilt(c: Canvas, w: Float, time: String, date: String, color: Int, cy: Float) {
+        val p = paint("sans-serif-black").apply { this.color = color }
+        fit(p, time, w * 0.82f)
+        p.textSize = p.textSize.coerceAtMost(w * 0.30f)
+        c.save()
+        c.rotate(-9f, w / 2f, cy)
+        c.drawText(time, w / 2f, cy + p.textSize * 0.35f, p)
+        val d = paint("sans-serif-medium").apply { this.color = rgba(color, 230); letterSpacing = 0.15f }
+        d.textSize = w * 0.045f
+        c.drawText(date.uppercase(), w / 2f, cy - p.textSize * 0.62f, d)
+        c.restore()
     }
 
     /** Lock screen look: small date line on top, one big heavy time line below. */

@@ -23,7 +23,23 @@ object SceneFactory {
         "Dusk peaks", "Pine night", "Desert gold", "Neon city",
         "Ocean moon", "Aurora", "Crimson haze", "Mint hills",
         "Rose dusk", "Deep space", "Snow peaks", "Sunset city"
+    ) + MoreScenes.NAMES
+
+    /** Default clock look for a scene, like the reference wallpapers. */
+    class Look(val style: Int, val color: Int, val y: Int)
+
+    private const val BASE = 12
+    private val W = Color.WHITE
+    private val DARK = 0xFF111111.toInt()
+
+    private val BASE_LOOKS = listOf(
+        Look(2, W, 32), Look(8, W, 34), Look(8, DARK, 32), Look(9, W, 32),
+        Look(3, W, 30), Look(0, W, 32), Look(10, W, 32), Look(8, 0xFF1B4332.toInt(), 32),
+        Look(12, W, 34), Look(11, 0xFFA78BFA.toInt(), 30), Look(8, 0xFF2B3A5A.toInt(), 30), Look(6, W, 34)
     )
+
+    fun look(id: Int): Look =
+        if (id < BASE) BASE_LOOKS[id.coerceIn(0, BASE - 1)] else MoreScenes.LOOKS[(id - BASE).coerceIn(0, MoreScenes.LOOKS.size - 1)]
 
     fun build(id: Int, w: Int, h: Int): Pair<Bitmap, Bitmap> {
         val bg = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -117,16 +133,16 @@ object SceneFactory {
                 skyline(b, wf, hf * 0.80f, hf * 0.14f, "#8B2C4A", false, r)
                 skyline(f, wf, hf * 0.92f, hf * 0.18f, "#1A0B1F", true, r)
             }
-            else -> {}
+            else -> MoreScenes.draw(id - BASE, b, f, wf, hf, r)
         }
         return Pair(bg, fg)
     }
 
     // ---------- drawing helpers ----------
 
-    private fun col(s: String) = Color.parseColor(s)
+    internal fun col(s: String) = Color.parseColor(s)
 
-    private fun sky(c: Canvas, w: Float, h: Float, horizon: Float, top: String, mid: String, low: String) {
+    internal fun sky(c: Canvas, w: Float, h: Float, horizon: Float, top: String, mid: String, low: String) {
         val p = Paint().apply {
             shader = LinearGradient(
                 0f, 0f, 0f, horizon,
@@ -137,7 +153,7 @@ object SceneFactory {
         c.drawRect(0f, 0f, w, h, p)
     }
 
-    private fun glow(c: Canvas, cx: Float, cy: Float, r: Float, color: String) {
+    internal fun glow(c: Canvas, cx: Float, cy: Float, r: Float, color: String) {
         val base = col(color)
         val halo = Paint().apply {
             shader = RadialGradient(
@@ -150,7 +166,7 @@ object SceneFactory {
         c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = base })
     }
 
-    private fun stars(c: Canvas, w: Float, maxY: Float, n: Int, r: Random) {
+    internal fun stars(c: Canvas, w: Float, maxY: Float, n: Int, r: Random) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         repeat(n) {
             p.color = Color.argb(90 + r.nextInt(150), 255, 255, 255)
@@ -158,7 +174,7 @@ object SceneFactory {
         }
     }
 
-    private fun noise(x: Float, seed: Int): Float {
+    internal fun noise(x: Float, seed: Int): Float {
         val s = seed * 1.7f
         return (sin(x * 2f * PI.toFloat() * 1.3f + s) * 0.5f +
             sin(x * 2f * PI.toFloat() * 3.1f + s * 2.3f) * 0.3f +
@@ -166,7 +182,7 @@ object SceneFactory {
     }
 
     /** Soft hills: top edge at baseY - amp * noise, filled down to the bottom of the canvas. */
-    private fun ridge(c: Canvas, w: Float, baseY: Float, amp: Float, seed: Int, color: String) {
+    internal fun ridge(c: Canvas, w: Float, baseY: Float, amp: Float, seed: Int, color: String) {
         val path = Path()
         val steps = 80
         path.moveTo(0f, c.height.toFloat())
@@ -179,7 +195,7 @@ object SceneFactory {
         c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = col(color) })
     }
 
-    private fun pines(c: Canvas, w: Float, baseY: Float, n: Int, size: Float, color: String, r: Random) {
+    internal fun pines(c: Canvas, w: Float, baseY: Float, n: Int, size: Float, color: String, r: Random) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = col(color) }
         repeat(n) {
             val x = (it + r.nextFloat()) * w / n
@@ -199,7 +215,7 @@ object SceneFactory {
         c.drawRect(0f, baseY, w, c.height.toFloat(), p)
     }
 
-    private fun skyline(c: Canvas, w: Float, baseY: Float, maxH: Float, color: String, lit: Boolean, r: Random) {
+    internal fun skyline(c: Canvas, w: Float, baseY: Float, maxH: Float, color: String, lit: Boolean, r: Random) {
         val p = Paint().apply { this.color = col(color) }
         val win = Paint().apply { this.color = Color.argb(200, 255, 214, 120) }
         var x = 0f
@@ -222,7 +238,7 @@ object SceneFactory {
         }
     }
 
-    private fun waves(c: Canvas, w: Float, baseY: Float, amp: Float, color: String) {
+    internal fun waves(c: Canvas, w: Float, baseY: Float, amp: Float, color: String) {
         val path = Path()
         path.moveTo(0f, c.height.toFloat())
         val steps = 90
@@ -235,7 +251,7 @@ object SceneFactory {
         c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = col(color) })
     }
 
-    private fun aurora(c: Canvas, w: Float, h: Float) {
+    internal fun aurora(c: Canvas, w: Float, h: Float) {
         val colors = listOf("#2CFFB0", "#2C9BFF", "#9B5CFF")
         for ((i, cs) in colors.withIndex()) {
             val base = col(cs)
@@ -260,7 +276,7 @@ object SceneFactory {
         }
     }
 
-    private fun fog(c: Canvas, w: Float, h: Float) {
+    internal fun fog(c: Canvas, w: Float, h: Float) {
         val p = Paint().apply {
             shader = LinearGradient(
                 0f, h * 0.70f, 0f, h * 0.95f,
