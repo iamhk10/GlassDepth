@@ -147,10 +147,13 @@ object Prefs {
     fun favs(c: Context): Set<Int> =
         (sp(c).getStringSet("fav_scenes", emptySet()) ?: emptySet()).mapNotNull { it.toIntOrNull() }.toSet()
 
-    fun toggleFav(c: Context, id: Int): Boolean {
-        val cur = (sp(c).getStringSet("fav_scenes", emptySet()) ?: emptySet()).toMutableSet()
-        val on = cur.add(id.toString())
-        if (!on) cur.remove(id.toString())
+    /** Keys: "12" for a built-in scene, "p:misty-peak" for an online pack. */
+    fun favKeys(c: Context): Set<String> = sp(c).getStringSet("fav_scenes", emptySet()) ?: emptySet()
+
+    fun toggleFavKey(c: Context, key: String): Boolean {
+        val cur = favKeys(c).toMutableSet()
+        val on = cur.add(key)
+        if (!on) cur.remove(key)
         sp(c).edit().putStringSet("fav_scenes", cur).apply()
         return on
     }

@@ -16,6 +16,8 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.text.Editable
+import android.text.TextWatcher
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -44,7 +46,19 @@ class MainActivity : AppCompatActivity() {
     private lateinit var mineBox: LinearLayout
     private lateinit var segBuiltin: TextView
     private lateinit var segMine: TextView
-    private var catSel = 0 // 0 All, 1 Favorites, 2.. = SceneFactory.CATEGORIES
+    private var catKey = "All"       // "All", "Favorites" or a category name
+    private var query = ""
+    private var packs: List<Catalog.Pack> = emptyList()
+    private lateinit var chipRow: LinearLayout
+    private lateinit var gridBox: LinearLayout
+    private lateinit var pageRequest: View
+    private lateinit var updateStatus: TextView
+    private val packThumbs = HashMap<String, Bitmap>()
+    private val packPending = HashMap<String, ImageView>()
+    private val packLoading = HashSet<String>()
+    private val thumbPool = java.util.concurrent.Executors.newFixedThreadPool(2)
+
+    private class Tile(val key: String, val name: String, val category: String, val scene: Int, val pack: Catalog.Pack?)
     private val thumbCache = arrayOfNulls<Bitmap>(SceneFactory.NAMES.size)
     private val pendingThumbs = HashMap<Int, ImageView>()
     private var thumbsStarted = false
@@ -68,9 +82,11 @@ class MainActivity : AppCompatActivity() {
         pageWidgets = findViewById(R.id.page_widgets)
         pageWall = findViewById(R.id.page_wall)
         pageSettings = findViewById(R.id.page_settings)
+        pageRequest = findViewById(R.id.page_request)
 
         buildWidgetsPage(findViewById(R.id.list_widgets))
         buildWallPage(findViewById(R.id.list_wall))
+        buildRequestPage(findViewById(R.id.list_request))
         buildSettingsPage(findViewById(R.id.list_settings))
 
         val nav = findViewById<BottomNavigationView>(R.id.nav)
@@ -79,13 +95,17 @@ class MainActivity : AppCompatActivity() {
             pageWidgets.visibility = if (item.itemId == R.id.nav_widgets) View.VISIBLE else View.GONE
             pageWall.visibility = if (item.itemId == R.id.nav_wall) View.VISIBLE else View.GONE
             pageSettings.visibility = if (item.itemId == R.id.nav_settings) View.VISIBLE else View.GONE
+            pageRequest.visibility = if (item.itemId == R.id.nav_request) View.VISIBLE else View.GONE
             true
         }
+        nav.selectedItemId = R.id.nav_wall
+        UpdateChecker.check(this, false)
     }
 
     override fun onResume() {
         super.onResume()
         if (::mineBox.isInitialized) buildMine()
+        if (::gridBox.isInitialized) refreshCatalog()
     }
 
     // ---------------- small UI helpers ----------------
@@ -269,37 +289,99 @@ class MainActivity : AppCompatActivity() {
 
     private fun buildBuiltin() {
         builtinBox.removeAllViews()
-        pendingThumbs.clear()
+        packs = Catalog.cached(this)
 
-        // category chips, like DepthX: All, Favorites and one chip per category
+        val search = EditText(this).apply {
+            hint = "Search wallpapers"
+            setHintTextColor(gray)
+            setTextColor(white)
+            setSingleLine()
+            textSize = 15f
+            background = rounded(0xFF1C1C1E.toInt(), 10)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(t: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(e: Editable?) {
+                    query = e?.toString()?.trim() ?: ""
+                    rebuildGrid()
+                }
+            })
+        }
+        builtinBox.addView(search, lp(-1, -2, 0, 0, 10))
+
         val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val names = listOf("All", "♥ Favorites") + SceneFactory.CATEGORIES
-        names.forEachIndexed { i, n ->
-            val on = i == catSel
+        chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        scroll.addView(chipRow)
+        builtinBox.addView(scroll, lp(-1, -2, 0, 0, 14))
+
+        gridBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        builtinBox.addView(gridBox, lp(-1, -2))
+
+        rebuildChips()
+        rebuildGrid()
+        refreshCatalog()
+    }
+
+    /** Pulls the newest catalog from GitHub in the background and redraws if it changed. */
+    private fun refreshCatalog() {
+        Thread {
+            val list = Catalog.refresh(this) ?: return@Thread
+            runOnUiThread {
+                packs = list
+                rebuildChips()
+                rebuildGrid()
+            }
+        }.start()
+    }
+
+    private fun categoryList(): List<String> =
+        (SceneFactory.CATEGORIES + packs.map { it.category }).distinct()
+
+    private fun rebuildChips() {
+        chipRow.removeAllViews()
+        val keys = listOf("All", "Favorites") + categoryList()
+        if (catKey !in keys) catKey = "All"
+        for (k in keys) {
+            val on = k == catKey
             val chip = TextView(this).apply {
-                text = n
+                text = if (k == "Favorites") "♥ Favorites" else k
                 textSize = 14f
                 setTextColor(white)
                 setPadding(dp(14), dp(7), dp(14), dp(7))
                 background = rounded(if (on) blue else 0xFF1C1C1E.toInt(), 16)
-                setOnClickListener { catSel = i; buildBuiltin() }
+                setOnClickListener { catKey = k; rebuildChips(); rebuildGrid() }
             }
-            chips.addView(chip, lp(-2, -2, 0, 8))
+            chipRow.addView(chip, lp(-2, -2, 0, 8))
         }
-        scroll.addView(chips)
-        builtinBox.addView(scroll, lp(-1, -2, 0, 0, 14))
+    }
 
-        val favs = Prefs.favs(this)
-        val ids = (0 until SceneFactory.NAMES.size).filter {
-            when (catSel) {
-                0 -> true
-                1 -> it in favs
-                else -> SceneFactory.category(it) == catSel - 2
-            }
+    private fun allTiles(): List<Tile> {
+        val out = mutableListOf<Tile>()
+        for (p in packs) out.add(Tile("p:" + p.id, p.name, p.category, -1, p))
+        for (i in 0 until SceneFactory.NAMES.size) {
+            out.add(Tile(i.toString(), SceneFactory.NAMES[i], SceneFactory.CATEGORIES[SceneFactory.category(i)], i, null))
         }
-        if (ids.isEmpty()) {
-            builtinBox.addView(label("Nothing here yet. Tap the heart on a wallpaper to save it.", 14f, gray).apply {
+        return out
+    }
+
+    private fun rebuildGrid() {
+        gridBox.removeAllViews()
+        packPending.clear()
+        pendingThumbs.clear()
+        val favs = Prefs.favKeys(this)
+        val tiles = allTiles().filter {
+            val catOk = when (catKey) {
+                "All" -> true
+                "Favorites" -> it.key in favs
+                else -> it.category == catKey
+            }
+            catOk && (query.isEmpty() || it.name.contains(query, ignoreCase = true))
+        }
+        if (tiles.isEmpty()) {
+            val msg = if (catKey == "Favorites") "Nothing here yet. Tap the heart on a wallpaper to save it."
+            else "No wallpapers found."
+            gridBox.addView(label(msg, 14f, gray).apply {
                 gravity = Gravity.CENTER
                 background = rounded(card, 12)
                 setPadding(dp(16), dp(28), dp(16), dp(28))
@@ -309,40 +391,81 @@ class MainActivity : AppCompatActivity() {
 
         val (tileW, tileH) = tileSize()
         var row: LinearLayout? = null
-        ids.forEachIndexed { pos, id ->
+        tiles.forEachIndexed { pos, t ->
             if (pos % 3 == 0) {
                 row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                builtinBox.addView(row, lp(-1, -2, 0, 0, 12))
+                gridBox.addView(row, lp(-1, -2, 0, 0, 12))
             }
             val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             val frame = FrameLayout(this)
             val iv = ImageView(this)
             clipRound(iv)
             iv.setOnClickListener {
-                startActivity(Intent(this, WallpaperPreviewActivity::class.java).putExtra("scene", id))
+                val i = Intent(this, WallpaperPreviewActivity::class.java)
+                if (t.pack != null) i.putExtra("pack", t.pack.id) else i.putExtra("scene", t.scene)
+                startActivity(i)
             }
             frame.addView(iv, FrameLayout.LayoutParams(-1, -1))
+            val isFav = t.key in favs
             val heart = TextView(this).apply {
-                text = if (id in favs) "♥" else "♡"
+                text = if (isFav) "♥" else "♡"
                 textSize = 20f
-                setTextColor(if (id in favs) 0xFFFF375F.toInt() else white)
+                setTextColor(if (isFav) 0xFFFF375F.toInt() else white)
                 setShadowLayer(6f, 0f, 2f, Color.BLACK)
                 setPadding(dp(8), dp(4), dp(8), dp(4))
                 setOnClickListener {
-                    val now = Prefs.toggleFav(this@MainActivity, id)
+                    val now = Prefs.toggleFavKey(this@MainActivity, t.key)
                     text = if (now) "♥" else "♡"
                     setTextColor(if (now) 0xFFFF375F.toInt() else white)
                 }
             }
             frame.addView(heart, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
-            val cached = thumbCache[id]
-            if (cached != null) iv.setImageBitmap(cached) else pendingThumbs[id] = iv
+            if (t.pack?.isNew == true) {
+                frame.addView(TextView(this).apply {
+                    text = "NEW"
+                    textSize = 10f
+                    setTextColor(white)
+                    setTypeface(typeface, Typeface.BOLD)
+                    background = rounded(blue, 8)
+                    setPadding(dp(6), dp(2), dp(6), dp(2))
+                }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
+                    topMargin = dp(8)
+                    marginStart = dp(8)
+                })
+            }
+            if (t.pack != null) bindPackThumb(iv, t.pack) else bindSceneThumb(iv, t.scene)
             tile.addView(frame, LinearLayout.LayoutParams(tileW, tileH))
-            val tag = if (SceneFactory.look(id).effect != 0) " ✦" else ""
-            tile.addView(label(SceneFactory.NAMES[id] + tag, 12f, gray).apply { setPadding(dp(2), dp(4), 0, 0) })
+            val fx = if (t.pack != null) t.pack.effect != 0 else SceneFactory.look(t.scene).effect != 0
+            tile.addView(label(t.name + if (fx) " ✦" else "", 12f, gray).apply { setPadding(dp(2), dp(4), 0, 0) })
             row?.addView(tile, lp(tileW, -2, 0, if (pos % 3 == 2) 0 else 10))
         }
         ensureThumbs()
+    }
+
+    private fun bindSceneThumb(iv: ImageView, id: Int) {
+        val cached = thumbCache[id]
+        if (cached != null) iv.setImageBitmap(cached) else pendingThumbs[id] = iv
+    }
+
+    private fun bindPackThumb(iv: ImageView, p: Catalog.Pack) {
+        val cached = packThumbs[p.id]
+        if (cached != null) {
+            iv.setImageBitmap(cached)
+            return
+        }
+        packPending[p.id] = iv
+        if (packLoading.add(p.id)) {
+            thumbPool.execute {
+                val b = Catalog.preview(this, p)
+                runOnUiThread {
+                    packLoading.remove(p.id)
+                    if (b != null) {
+                        packThumbs[p.id] = b
+                        packPending.remove(p.id)?.setImageBitmap(b)
+                    }
+                }
+            }
+        }
     }
 
     /** Draws every scene thumbnail once, in the background, with its own clock look. */
@@ -452,6 +575,35 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    // ---------------- request tab ----------------
+
+    private fun buildRequestPage(list: LinearLayout) {
+        largeTitle(list, "Request", "Tell me which wallpaper or widget you want next.")
+        section(list, "Your idea")
+        val g = group(list)
+        val box = EditText(this).apply {
+            hint = "Example: a cricket stadium wallpaper with rain"
+            setHintTextColor(gray)
+            setTextColor(white)
+            textSize = 15f
+            minLines = 4
+            gravity = Gravity.TOP
+            background = rounded(0xFF2C2C2E.toInt(), 10)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        g.addView(box, lp(-1, -2))
+        g.addView(bluePill("Send request") {
+            val text = box.text.toString().trim()
+            if (text.isEmpty()) {
+                Toast.makeText(this, "Write your idea first", Toast.LENGTH_SHORT).show()
+            } else {
+                val q = Uri.encode("Request: " + text.take(40))
+                openLink("https://github.com/${UpdateChecker.REPO}/issues/new?title=$q&body=" + Uri.encode(text))
+            }
+        }, lp(-1, -2, 10))
+        g.addView(label("This opens GitHub with your idea filled in. You need a free GitHub account to send it.", 12f, gray), lp(-1, -2, 10))
+    }
+
     // ---------------- settings tab ----------------
 
     private fun buildSettingsPage(list: LinearLayout) {
@@ -491,9 +643,19 @@ class MainActivity : AppCompatActivity() {
             }
         }, lp(-1, -2))
 
+        section(list, "Updates")
+        val gu = group(list)
+        gu.addView(label("Installed: ${UpdateChecker.installedName(this)}", 14f, white))
+        updateStatus = label("You get a popup here when a new version is out.", 13f, gray)
+        gu.addView(updateStatus, lp(-1, -2, 4, 0, 10))
+        gu.addView(grayPill("Check for updates") {
+            updateStatus.text = "Checking…"
+            UpdateChecker.check(this, true) { msg -> if (msg.isNotEmpty()) updateStatus.text = msg }
+        }, lp(-1, -2))
+
         section(list, "About")
         val g4 = group(list)
-        g4.addView(label("GlassDepth 3.0", 17f, white, true))
+        g4.addView(label("GlassDepth", 17f, white, true))
         g4.addView(label("Free forever, no ads, no tracking. Photos are cut out on your phone and never uploaded.", 13f, gray), lp(-1, -2, 4))
 
         section(list, "Developer")

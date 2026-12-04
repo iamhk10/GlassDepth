@@ -111,6 +111,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
     private var cfg = WallCfg()
     private var sceneId = -1
     private var userId = -1
+    private var packId: String? = null
     private val whereChips = mutableListOf<TextView>()
     private val fxChips = mutableListOf<TextView>()
     private val tabViews = mutableListOf<TextView>()
@@ -133,6 +134,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
 
         sceneId = intent.getIntExtra("scene", -1)
         userId = intent.getIntExtra("user", -1)
+        packId = intent.getStringExtra("pack")
         cfg = Prefs.wall(this)
         if (sceneId >= 0) {
             // every built-in scene opens with its own clock look; the user can still change it
@@ -140,6 +142,14 @@ class WallpaperPreviewActivity : AppCompatActivity() {
             cfg = cfg.copy(
                 style = look.style, color = look.color, y = look.y, on = true,
                 effect = look.effect, size = 100, x = 50
+            )
+        }
+
+        val pack = packId?.let { Catalog.find(this, it) }
+        if (pack != null) {
+            cfg = cfg.copy(
+                style = pack.style, color = pack.color, y = pack.y, on = true,
+                effect = pack.effect, size = 100, x = 50
             )
         }
 
@@ -207,7 +217,16 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         Thread {
             val b: Bitmap?
             val f: Bitmap?
-            if (sceneId >= 0) {
+            if (packId != null) {
+                val pk = Catalog.find(this, packId!!)
+                var ok = pk != null
+                if (pk != null && !Catalog.isDownloaded(this, pk)) ok = Catalog.download(this, pk)
+                b = if (ok && pk != null) Catalog.loadBg(this, pk) else null
+                f = if (ok && pk != null) Catalog.loadFg(this, pk) else null
+                if (b == null) runOnUiThread {
+                    Toast.makeText(this, "Could not download this wallpaper. Check your internet.", Toast.LENGTH_LONG).show()
+                }
+            } else if (sceneId >= 0) {
                 val dm = resources.displayMetrics
                 val w = 720
                 val h = (w * dm.heightPixels.toFloat() / dm.widthPixels).toInt()
@@ -386,7 +405,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
     private fun apply() {
         val b = bg
         Thread {
-            if ((sceneId >= 0 || userId >= 0) && b != null) WallpaperStore.save(this, b, fg)
+            if ((sceneId >= 0 || userId >= 0 || packId != null) && b != null) WallpaperStore.save(this, b, fg)
             Prefs.saveWall(this, cfg)
             runOnUiThread {
                 WidgetUpdater.updateAll(this)
