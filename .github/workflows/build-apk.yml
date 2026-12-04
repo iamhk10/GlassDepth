@@ -1,5 +1,8 @@
 name: Build APK
 
+permissions:
+  contents: write   # lets the last step publish a GitHub Release with the APK
+
 on:
   push:
     branches: [main]
@@ -47,3 +50,15 @@ jobs:
         with:
           name: GlassDepth-apk
           path: app/build/outputs/apk/release/*.apk
+
+      # The app checks the latest GitHub Release and shows an "Update available" popup.
+      # Edit RELEASE_NOTES.md before each build: its text is shown in that popup.
+      - name: Publish release (used by the in-app update popup)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          N=${{ github.run_number }}
+          cp app/build/outputs/apk/release/*.apk "GlassDepth-build$N.apk"
+          gh release create "build-$N" "GlassDepth-build$N.apk" \
+            --title "GlassDepth build $N" --notes-file RELEASE_NOTES.md --latest
