@@ -15,15 +15,15 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingTop="24dp">
+            android:paddingTop="56dp">
 
             <LinearLayout
                 android:id="@+id/list_widgets"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="20dp"
-                android:paddingEnd="20dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:paddingBottom="24dp" />
         </ScrollView>
 
@@ -32,7 +32,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingTop="24dp"
+            android:paddingTop="56dp"
             android:visibility="gone">
 
             <LinearLayout
@@ -40,8 +40,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="20dp"
-                android:paddingEnd="20dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:paddingBottom="24dp" />
         </ScrollView>
 
@@ -50,7 +50,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingTop="24dp"
+            android:paddingTop="56dp"
             android:visibility="gone">
 
             <LinearLayout
@@ -58,8 +58,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingStart="20dp"
-                android:paddingEnd="20dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:paddingBottom="24dp" />
         </ScrollView>
     </FrameLayout>
@@ -68,7 +68,10 @@
         android:id="@+id/nav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#101016"
+        android:background="@drawable/ios_tabbar"
+        app:itemIconTint="@color/ios_nav"
+        app:itemTextColor="@color/ios_nav"
+        app:labelVisibilityMode="labeled"
         app:menu="@menu/bottom_nav"
         xmlns:app="http://schemas.android.com/apk/res-auto" />
 </LinearLayout>
