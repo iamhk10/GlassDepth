@@ -21,7 +21,12 @@ data class WallCfg(
     val on: Boolean = true,
     val parallax: Int = 60,
     val where: Int = 0,      // 0 = home screen only, 1 = lock screen only, 2 = both
-    val depth: Boolean = true // subject cutout in front of the clock
+    val depth: Boolean = true, // subject cutout in front of the clock
+    val size: Int = 100,       // clock size in %, 50..150
+    val x: Int = 50,           // clock horizontal position, 0..100
+    val text: String = "",     // custom line (name, quote) shown instead of the date
+    val showDate: Boolean = true,
+    val effect: Int = 0        // 0 none, 1 rain, 2 snow, 3 sakura, 4 fireflies, 5 twinkle
 )
 
 object Prefs {
@@ -111,7 +116,12 @@ object Prefs {
             on = p.getBoolean("wp_clock_on", true),
             parallax = p.getInt("wp_parallax", 60),
             where = p.getInt("wp_where", 0),
-            depth = p.getBoolean("wp_depth", true)
+            depth = p.getBoolean("wp_depth", true),
+            size = p.getInt("wp_size", 100),
+            x = p.getInt("wp_x", 50),
+            text = p.getString("wp_text", "") ?: "",
+            showDate = p.getBoolean("wp_show_date", true),
+            effect = p.getInt("wp_effect", 0)
         )
     }
 
@@ -124,7 +134,25 @@ object Prefs {
             .putInt("wp_parallax", w.parallax)
             .putInt("wp_where", w.where)
             .putBoolean("wp_depth", w.depth)
+            .putInt("wp_size", w.size)
+            .putInt("wp_x", w.x)
+            .putString("wp_text", w.text)
+            .putBoolean("wp_show_date", w.showDate)
+            .putInt("wp_effect", w.effect)
             .apply()
+    }
+
+    // ---- favourite built-in wallpapers ----
+
+    fun favs(c: Context): Set<Int> =
+        (sp(c).getStringSet("fav_scenes", emptySet()) ?: emptySet()).mapNotNull { it.toIntOrNull() }.toSet()
+
+    fun toggleFav(c: Context, id: Int): Boolean {
+        val cur = (sp(c).getStringSet("fav_scenes", emptySet()) ?: emptySet()).toMutableSet()
+        val on = cur.add(id.toString())
+        if (!on) cur.remove(id.toString())
+        sp(c).edit().putStringSet("fav_scenes", cur).apply()
+        return on
     }
 
     // ---- weather ----

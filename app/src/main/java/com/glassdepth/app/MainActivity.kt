@@ -18,6 +18,7 @@ import android.view.View
 import android.view.ViewOutlineProvider
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -43,6 +44,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var mineBox: LinearLayout
     private lateinit var segBuiltin: TextView
     private lateinit var segMine: TextView
+    private var catSel = 0 // 0 All, 1 Favorites, 2.. = SceneFactory.CATEGORIES
+    private val thumbCache = arrayOfNulls<Bitmap>(SceneFactory.NAMES.size)
+    private val pendingThumbs = HashMap<Int, ImageView>()
+    private var thumbsStarted = false
 
     private val white = Color.WHITE
     private val gray = 0xFF8E8E93.toInt()
@@ -263,33 +268,92 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildBuiltin() {
+        builtinBox.removeAllViews()
+        pendingThumbs.clear()
+
+        // category chips, like DepthX: All, Favorites and one chip per category
+        val scroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val names = listOf("All", "♥ Favorites") + SceneFactory.CATEGORIES
+        names.forEachIndexed { i, n ->
+            val on = i == catSel
+            val chip = TextView(this).apply {
+                text = n
+                textSize = 14f
+                setTextColor(white)
+                setPadding(dp(14), dp(7), dp(14), dp(7))
+                background = rounded(if (on) blue else 0xFF1C1C1E.toInt(), 16)
+                setOnClickListener { catSel = i; buildBuiltin() }
+            }
+            chips.addView(chip, lp(-2, -2, 0, 8))
+        }
+        scroll.addView(chips)
+        builtinBox.addView(scroll, lp(-1, -2, 0, 0, 14))
+
+        val favs = Prefs.favs(this)
+        val ids = (0 until SceneFactory.NAMES.size).filter {
+            when (catSel) {
+                0 -> true
+                1 -> it in favs
+                else -> SceneFactory.category(it) == catSel - 2
+            }
+        }
+        if (ids.isEmpty()) {
+            builtinBox.addView(label("Nothing here yet. Tap the heart on a wallpaper to save it.", 14f, gray).apply {
+                gravity = Gravity.CENTER
+                background = rounded(card, 12)
+                setPadding(dp(16), dp(28), dp(16), dp(28))
+            }, lp(-1, -2))
+            return
+        }
+
         val (tileW, tileH) = tileSize()
-        val thumbs = mutableListOf<ImageView>()
         var row: LinearLayout? = null
-        for (id in 0 until SceneFactory.NAMES.size) {
-            if (id % 3 == 0) {
+        ids.forEachIndexed { pos, id ->
+            if (pos % 3 == 0) {
                 row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 builtinBox.addView(row, lp(-1, -2, 0, 0, 12))
             }
             val tile = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val frame = FrameLayout(this)
             val iv = ImageView(this)
             clipRound(iv)
             iv.setOnClickListener {
                 startActivity(Intent(this, WallpaperPreviewActivity::class.java).putExtra("scene", id))
             }
-            thumbs.add(iv)
-            tile.addView(iv, LinearLayout.LayoutParams(tileW, tileH))
-            tile.addView(label(SceneFactory.NAMES[id], 12f, gray).apply { setPadding(dp(2), dp(4), 0, 0) })
-            row?.addView(tile, lp(tileW, -2, 0, if (id % 3 == 2) 0 else 10))
+            frame.addView(iv, FrameLayout.LayoutParams(-1, -1))
+            val heart = TextView(this).apply {
+                text = if (id in favs) "♥" else "♡"
+                textSize = 20f
+                setTextColor(if (id in favs) 0xFFFF375F.toInt() else white)
+                setShadowLayer(6f, 0f, 2f, Color.BLACK)
+                setPadding(dp(8), dp(4), dp(8), dp(4))
+                setOnClickListener {
+                    val now = Prefs.toggleFav(this@MainActivity, id)
+                    text = if (now) "♥" else "♡"
+                    setTextColor(if (now) 0xFFFF375F.toInt() else white)
+                }
+            }
+            frame.addView(heart, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+            val cached = thumbCache[id]
+            if (cached != null) iv.setImageBitmap(cached) else pendingThumbs[id] = iv
+            tile.addView(frame, LinearLayout.LayoutParams(tileW, tileH))
+            val tag = if (SceneFactory.look(id).effect != 0) " ✦" else ""
+            tile.addView(label(SceneFactory.NAMES[id] + tag, 12f, gray).apply { setPadding(dp(2), dp(4), 0, 0) })
+            row?.addView(tile, lp(tileW, -2, 0, if (pos % 3 == 2) 0 else 10))
         }
-        loadThumbs(thumbs, tileH, tileW)
+        ensureThumbs()
     }
 
-    private fun loadThumbs(views: List<ImageView>, tileH: Int, tileW: Int) {
+    /** Draws every scene thumbnail once, in the background, with its own clock look. */
+    private fun ensureThumbs() {
+        if (thumbsStarted) return
+        thumbsStarted = true
+        val dm = resources.displayMetrics
         Thread {
             val w = 270
-            val h = (w * tileH.toFloat() / tileW).toInt()
-            for (id in views.indices) {
+            val h = (w * dm.heightPixels.toFloat() / dm.widthPixels).toInt()
+            for (id in 0 until SceneFactory.NAMES.size) {
                 val pair = SceneFactory.build(id, w, h)
                 val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 val c = Canvas(out)
@@ -300,7 +364,10 @@ class MainActivity : AppCompatActivity() {
                     look.color, h * look.y / 100f
                 )
                 c.drawBitmap(pair.second, 0f, 0f, null)
-                runOnUiThread { views[id].setImageBitmap(out) }
+                runOnUiThread {
+                    thumbCache[id] = out
+                    pendingThumbs.remove(id)?.setImageBitmap(out)
+                }
             }
         }.start()
     }
@@ -426,7 +493,7 @@ class MainActivity : AppCompatActivity() {
 
         section(list, "About")
         val g4 = group(list)
-        g4.addView(label("GlassDepth 2.1", 17f, white, true))
+        g4.addView(label("GlassDepth 3.0", 17f, white, true))
         g4.addView(label("Free forever, no ads, no tracking. Photos are cut out on your phone and never uploaded.", 13f, gray), lp(-1, -2, 4))
 
         section(list, "Developer")

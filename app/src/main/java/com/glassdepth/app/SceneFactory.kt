@@ -26,17 +26,27 @@ object SceneFactory {
     ) + MoreScenes.NAMES
 
     /** Default clock look for a scene, like the reference wallpapers. */
-    class Look(val style: Int, val color: Int, val y: Int)
+    class Look(val style: Int, val color: Int, val y: Int, val effect: Int = 0)
 
     private const val BASE = 12
     private val W = Color.WHITE
     private val DARK = 0xFF111111.toInt()
 
     private val BASE_LOOKS = listOf(
-        Look(2, W, 32), Look(8, W, 34), Look(8, DARK, 32), Look(9, W, 32),
-        Look(3, W, 30), Look(0, W, 32), Look(10, W, 32), Look(8, 0xFF1B4332.toInt(), 32),
-        Look(12, W, 34), Look(11, 0xFFA78BFA.toInt(), 30), Look(8, 0xFF2B3A5A.toInt(), 30), Look(6, W, 34)
+        Look(2, W, 32), Look(8, W, 34, 4), Look(8, DARK, 32), Look(9, W, 32),
+        Look(3, W, 30), Look(0, W, 32, 5), Look(10, W, 32), Look(8, 0xFF1B4332.toInt(), 32),
+        Look(12, W, 34), Look(11, 0xFFA78BFA.toInt(), 30, 5), Look(8, 0xFF2B3A5A.toInt(), 30, 2), Look(6, W, 34)
     )
+
+    val CATEGORIES = listOf("Nature", "City", "Space", "Animals", "Vehicles", "Night", "Minimal")
+
+    private val SCENE_CAT = intArrayOf(
+        0, 0, 0, 1, 0, 5, 6, 6, 6, 2, 0, 1,          // built-in 0..11
+        4, 3, 3, 4, 4, 4, 5, 3, 3, 5, 2, 5, 6, 1, 6, // night rider .. hoodie blue
+        0, 1, 5                                        // sakura tree, rainy street, snow cabin
+    )
+
+    fun category(id: Int): Int = SCENE_CAT.getOrElse(id) { 0 }
 
     fun look(id: Int): Look =
         if (id < BASE) BASE_LOOKS[id.coerceIn(0, BASE - 1)] else MoreScenes.LOOKS[(id - BASE).coerceIn(0, MoreScenes.LOOKS.size - 1)]

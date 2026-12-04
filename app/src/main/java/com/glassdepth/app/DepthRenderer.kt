@@ -50,6 +50,7 @@ class DepthRenderer(private val ctx: Context) {
     private var hh = "00"
     private var mm = "00"
     private var dateText = ""
+    private val effects = Effects()
 
     fun setLayers(background: Bitmap?, foreground: Bitmap?) {
         bg = background
@@ -140,13 +141,25 @@ class DepthRenderer(private val ctx: Context) {
         canvas.restore()
 
         if (cfg.on) {
+            val label = when {
+                cfg.text.isNotBlank() -> cfg.text.trim()
+                cfg.showDate -> dateText
+                else -> ""
+            }
+            val sz = cfg.size.coerceIn(40, 160) / 100f
+            val offX = (cfg.x - 50) / 100f * w
             if (cfg.style == ClockPainter.GLASS) {
-                drawGlass(canvas, cfg, bgX, bgY, clX, clY)
+                canvas.save()
+                canvas.translate(offX, 0f)
+                canvas.scale(sz, sz, w / 2f, glassRect.centerY() + clY)
+                drawGlass(canvas, cfg, bgX, bgY, clX, clY, label)
+                canvas.restore()
             } else {
                 val cy = h * cfg.y / 100f
                 canvas.save()
-                canvas.translate(clX, clY)
-                ClockPainter.draw(canvas, w.toFloat(), h.toFloat(), cfg.style, hh, mm, dateText, cfg.color, cy)
+                canvas.translate(clX + offX, clY)
+                canvas.scale(sz, sz, w / 2f, cy)
+                ClockPainter.draw(canvas, w.toFloat(), h.toFloat(), cfg.style, hh, mm, label, cfg.color, cy)
                 canvas.restore()
             }
         }
@@ -157,9 +170,13 @@ class DepthRenderer(private val ctx: Context) {
             canvas.drawBitmap(it, null, bgBase, bitmapPaint)
             canvas.restore()
         }
+
+        effects.draw(canvas, cfg.effect, w, h)
     }
 
-    private fun drawGlass(canvas: Canvas, cfg: WallCfg, bgX: Float, bgY: Float, cx: Float, cy: Float) {
+    private fun drawGlass(
+        canvas: Canvas, cfg: WallCfg, bgX: Float, bgY: Float, cx: Float, cy: Float, label: String
+    ) {
         timePaint.color = cfg.color
         datePaint.color = Color.argb(220, Color.red(cfg.color), Color.green(cfg.color), Color.blue(cfg.color))
         canvas.save()
@@ -185,7 +202,7 @@ class DepthRenderer(private val ctx: Context) {
         val fm = timePaint.fontMetrics
         val base = glassRect.centerY() - (fm.ascent + fm.descent) / 2f - glassRect.height() * 0.08f
         canvas.drawText("$hh:$mm", glassRect.centerX(), base, timePaint)
-        canvas.drawText(dateText, glassRect.centerX(), glassRect.bottom - glassRect.height() * 0.16f, datePaint)
+        canvas.drawText(label, glassRect.centerX(), glassRect.bottom - glassRect.height() * 0.16f, datePaint)
         canvas.restore()
     }
 }

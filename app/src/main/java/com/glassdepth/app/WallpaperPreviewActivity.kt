@@ -9,9 +9,12 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -83,7 +86,7 @@ class DepthPreviewView @JvmOverloads constructor(
         curX += (tx - curX) * 0.2f
         curY += (ty - curY) * 0.2f
         renderer.draw(canvas, cfg, curX, curY)
-        if (abs(tx - curX) > 0.003f || abs(ty - curY) > 0.003f || tilt.available) {
+        if (abs(tx - curX) > 0.003f || abs(ty - curY) > 0.003f || tilt.available || cfg.effect != 0) {
             postInvalidateOnAnimation()
         }
     }
@@ -109,6 +112,8 @@ class WallpaperPreviewActivity : AppCompatActivity() {
     private var sceneId = -1
     private var userId = -1
     private val whereChips = mutableListOf<TextView>()
+    private val fxChips = mutableListOf<TextView>()
+    private val tabViews = mutableListOf<TextView>()
     private var bg: Bitmap? = null
     private var fg: Bitmap? = null
     private val styleChips = mutableListOf<TextView>()
@@ -132,7 +137,10 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         if (sceneId >= 0) {
             // every built-in scene opens with its own clock look; the user can still change it
             val look = SceneFactory.look(sceneId)
-            cfg = cfg.copy(style = look.style, color = look.color, y = look.y, on = true)
+            cfg = cfg.copy(
+                style = look.style, color = look.color, y = look.y, on = true,
+                effect = look.effect, size = 100, x = 50
+            )
         }
 
         depthView = findViewById(R.id.depth_view)
@@ -143,6 +151,28 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         buildStyleChips()
         buildColorDots()
         buildWhereChips()
+        buildEffectChips()
+        buildTabs()
+        findViewById<MaterialSwitch>(R.id.switch_date).apply {
+            isChecked = cfg.showDate
+            setOnCheckedChangeListener { _, on -> update(cfg.copy(showDate = on)) }
+        }
+        val seekSize = findViewById<SeekBar>(R.id.seek_size)
+        val seekX = findViewById<SeekBar>(R.id.seek_x)
+        seekSize.progress = (cfg.size - 50).coerceIn(0, 100)
+        seekX.progress = cfg.x
+        seekSize.onProgress { update(cfg.copy(size = 50 + it)) }
+        seekX.onProgress { update(cfg.copy(x = it)) }
+        findViewById<EditText>(R.id.edit_text).apply {
+            setText(cfg.text)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(e: Editable?) {
+                    update(cfg.copy(text = e?.toString() ?: ""))
+                }
+            })
+        }
         findViewById<MaterialSwitch>(R.id.switch_depth).apply {
             isChecked = cfg.depth
             setOnCheckedChangeListener { _, on -> update(cfg.copy(depth = on)) }
@@ -272,6 +302,73 @@ class WallpaperPreviewActivity : AppCompatActivity() {
                 setColor(if (on) 0xFF0A84FF.toInt() else 0x33787880)
             }
             t.setTextColor(Color.WHITE)
+        }
+    }
+
+    private fun buildEffectChips() {
+        val row = findViewById<LinearLayout>(R.id.effects)
+        Effects.NAMES.forEachIndexed { i, name ->
+            val t = TextView(this).apply {
+                text = name
+                textSize = 13f
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                setOnClickListener { update(cfg.copy(effect = i)); paintFx() }
+            }
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.marginEnd = dp(8)
+            row.addView(t, lp)
+            fxChips.add(t)
+        }
+        paintFx()
+    }
+
+    private fun paintFx() {
+        fxChips.forEachIndexed { i, t ->
+            val on = i == cfg.effect
+            t.background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(if (on) 0xFF0A84FF.toInt() else 0x33787880)
+            }
+            t.setTextColor(Color.WHITE)
+        }
+    }
+
+    /** iOS style segmented control: Style | Layout | Effects. */
+    private fun buildTabs() {
+        val row = findViewById<LinearLayout>(R.id.tabs)
+        row.background = GradientDrawable().apply {
+            cornerRadius = dp(10).toFloat()
+            setColor(0x33787880)
+        }
+        row.setPadding(dp(2), dp(2), dp(2), dp(2))
+        listOf("Style", "Layout", "Effects").forEachIndexed { i, name ->
+            val t = TextView(this).apply {
+                text = name
+                textSize = 13f
+                gravity = android.view.Gravity.CENTER
+                setPadding(0, dp(7), 0, dp(7))
+                setOnClickListener { showTab(i) }
+            }
+            row.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            tabViews.add(t)
+        }
+        showTab(0)
+    }
+
+    private fun showTab(which: Int) {
+        findViewById<View>(R.id.sec_style).visibility = if (which == 0) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.sec_layout).visibility = if (which == 1) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.sec_fx).visibility = if (which == 2) View.VISIBLE else View.GONE
+        tabViews.forEachIndexed { i, t ->
+            val on = i == which
+            t.background = if (on) GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(0xFF636366.toInt())
+            } else null
+            t.setTextColor(Color.WHITE)
+            t.setTypeface(null, if (on) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
     }
 

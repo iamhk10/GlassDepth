@@ -27,7 +27,8 @@ object MoreScenes {
     val NAMES = listOf(
         "Night rider", "Misty deer", "Wolf rock", "Sail away", "Sports car",
         "Runway", "Cabin mist", "Lone bird", "Peek cat", "Lighthouse",
-        "Astronaut", "Campfire", "Balloons", "Rooftop", "Hoodie blue"
+        "Astronaut", "Campfire", "Balloons", "Rooftop", "Hoodie blue",
+        "Sakura tree", "Rainy street", "Snow cabin"
     )
 
     private val W = Color.WHITE
@@ -42,13 +43,16 @@ object MoreScenes {
         SceneFactory.Look(2, W, 30),               // Runway
         SceneFactory.Look(0, W, 30),               // Cabin mist
         SceneFactory.Look(9, 0xFFFFD640.toInt(), 30), // Lone bird
-        SceneFactory.Look(0, 0xFF6EE7A0.toInt(), 32), // Peek cat
+        SceneFactory.Look(0, 0xFF6EE7A0.toInt(), 32, 4), // Peek cat
         SceneFactory.Look(12, W, 30),              // Lighthouse
         SceneFactory.Look(0, DARK, 32),            // Astronaut
-        SceneFactory.Look(11, 0xFFFFD640.toInt(), 30), // Campfire
+        SceneFactory.Look(11, 0xFFFFD640.toInt(), 30, 5), // Campfire
         SceneFactory.Look(9, 0xFFFF5C93.toInt(), 30),  // Balloons
         SceneFactory.Look(2, W, 30),               // Rooftop
-        SceneFactory.Look(1, W, 36)                // Hoodie blue
+        SceneFactory.Look(1, W, 36),               // Hoodie blue
+        SceneFactory.Look(0, 0xFF7A1F4A.toInt(), 32, 3), // Sakura tree
+        SceneFactory.Look(8, W, 30, 1),            // Rainy street
+        SceneFactory.Look(3, W, 30, 2)             // Snow cabin
     )
 
     // ---------------- tiny helpers ----------------
@@ -88,7 +92,7 @@ object MoreScenes {
         c.drawLine(cx + x1 * s, baseY - y1 * s, cx + x2 * s, baseY - y2 * s, p)
     }
 
-    private fun ground(c: Canvas, w: Float, h: Float, baseY: Float, color: Int) {
+    private fun ground(c: Canvas, w: Float, baseY: Float, h: Float, color: Int) {
         c.drawRect(0f, baseY, w, h, fillPaint(color))
     }
 
@@ -445,6 +449,49 @@ object MoreScenes {
                 glow(b, wf * 0.5f, hf * 0.62f, wf * 0.28f, "#5C9BFF")
                 person(f, wf * 0.5f, hf * 1.0f, hf * 0.62f, 0xFF0A1A44.toInt(), true)
                 f.drawRect(0f, hf * 0.995f, wf, hf, fillPaint(0xFF0A1A44.toInt()))
+            }
+            15 -> { // Sakura tree
+                sky(b, wf, hf, hf * 0.85f, "#FFE3EE", "#FFC1D9", "#FF9EC4")
+                glow(b, wf * 0.72f, hf * 0.58f, wf * 0.16f, "#FFF6E8")
+                ridge(b, wf, hf * 0.74f, hf * 0.06f, 40, "#F08DB5")
+                ground(f, wf, hf * 0.90f, hf, 0xFF3A1A2C.toInt())
+                ridge(f, wf, hf * 0.90f, hf * 0.025f, 41, "#3A1A2C")
+                val bark = fillPaint(0xFF2A1420.toInt())
+                poly(f, wf * 0.22f, hf * 0.90f, hf * 0.6f, bark, -0.03f, 0f, 0.03f, 0f, 0.022f, 0.42f, 0.0f, 0.55f, -0.02f, 0.42f)
+                val br = linePaint(0xFF2A1420.toInt(), hf * 0.012f)
+                f.drawLine(wf * 0.22f, hf * 0.60f, wf * 0.42f, hf * 0.50f, br)
+                f.drawLine(wf * 0.22f, hf * 0.64f, wf * 0.04f, hf * 0.52f, br)
+                val bloom = Paint(Paint.ANTI_ALIAS_FLAG)
+                for (i in 0 until 46) {
+                    val ang = r.nextFloat() * 6.283f
+                    val rad = r.nextFloat() * wf * 0.26f
+                    bloom.color = if (i % 3 == 0) col("#FF8FB8") else if (i % 3 == 1) col("#FFB3CF") else col("#F06A9D")
+                    f.drawCircle(wf * 0.22f + kotlin.math.cos(ang) * rad * 1.1f, hf * 0.50f + kotlin.math.sin(ang) * rad * 0.7f, wf * (0.03f + r.nextFloat() * 0.03f), bloom)
+                }
+            }
+            16 -> { // Rainy street
+                sky(b, wf, hf, hf * 0.7f, "#0A1220", "#1D2B45", "#3C506E")
+                skyline(b, wf, hf * 0.70f, hf * 0.22f, "#14203A", true, r)
+                perspectiveRoad(f, wf, hf, hf * 0.70f, 0xFF0B1220.toInt(), 0xFF7FB2FF.toInt(), true)
+                val lamp = wf * 0.82f
+                glow(f, lamp, hf * 0.52f, wf * 0.05f, "#FFE9A8")
+                f.drawRect(lamp - wf * 0.006f, hf * 0.52f, lamp + wf * 0.006f, hf * 0.90f, fillPaint(0xFF05080F.toInt()))
+                person(f, wf * 0.42f, hf * 0.93f, hf * 0.50f, 0xFF05080F.toInt(), false)
+                val canopy = fillPaint(0xFFD62828.toInt())
+                f.drawArc(RectF(wf * 0.42f - hf * 0.13f, hf * 0.93f - hf * 0.50f * 1.10f, wf * 0.42f + hf * 0.13f, hf * 0.93f - hf * 0.50f * 0.80f), 180f, 180f, true, canopy)
+                f.drawLine(wf * 0.42f, hf * 0.93f - hf * 0.50f * 0.95f, wf * 0.42f, hf * 0.93f - hf * 0.50f * 0.70f, linePaint(0xFF05080F.toInt(), hf * 0.004f))
+            }
+            17 -> { // Snow cabin
+                sky(b, wf, hf, hf * 0.8f, "#06122B", "#14315E", "#2E5C94")
+                stars(b, wf, hf * 0.45f, 90, r)
+                glow(b, wf * 0.25f, hf * 0.22f, wf * 0.07f, "#EAF4FF")
+                pines(b, wf, hf * 0.80f, 14, wf * 0.26f, "#0A2A3C", r)
+                ground(f, wf, hf * 0.86f, hf, 0xFFDCE8F7.toInt())
+                ridge(f, wf, hf * 0.86f, hf * 0.04f, 42, "#DCE8F7")
+                house(f, wf * 0.5f, hf * 0.875f, wf * 0.95f, 0xFF1C2A44.toInt(), 0xFFFFC857.toInt())
+                poly(f, wf * 0.5f, hf * 0.875f, wf * 0.95f, fillPaint(0xFFF4F8FF.toInt()),
+                    -0.27f, 0.22f, 0f, 0.43f, 0.27f, 0.22f, 0.22f, 0.21f, 0f, 0.385f, -0.22f, 0.21f)
+                pines(f, wf, hf * 0.97f, 6, wf * 0.30f, "#0A2A3C", r)
             }
         }
     }

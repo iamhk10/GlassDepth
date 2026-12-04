@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
@@ -16,7 +17,8 @@ import kotlin.math.abs
  * Live wallpaper. The drawing itself lives in DepthRenderer (shared with the app preview).
  *
  * Battery notes: nothing runs while the wallpaper is hidden, drawing is capped at about 30 fps,
- * and a frame is only drawn when the tilt changed or the minute changed.
+ * and a frame is only drawn when the tilt changed or the minute changed
+ * (or an animated effect is on, which pauses by itself in battery saver).
  */
 class DepthWallpaperService : WallpaperService() {
 
@@ -36,6 +38,8 @@ class DepthWallpaperService : WallpaperService() {
         // so the user can choose where this wallpaper's clock shows (no double clock).
         private val keyguard = applicationContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
         private var onLock = false
+        private val power = applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
+        private var saver = false
         private var lastLockCheck = 0L
 
         private fun readLock(): Boolean {
@@ -117,6 +121,7 @@ class DepthWallpaperService : WallpaperService() {
             val now = SystemClock.uptimeMillis()
             if (now - lastLockCheck > 400L) {
                 lastLockCheck = now
+                saver = power.isPowerSaveMode
                 val l = readLock()
                 if (l != onLock) {
                     onLock = l
@@ -126,7 +131,8 @@ class DepthWallpaperService : WallpaperService() {
             curX += (tilt.x - curX) * 0.25f
             curY += (tilt.y - curY) * 0.25f
             val moved = abs(curX - lastDrawX) > 0.002f || abs(curY - lastDrawY) > 0.002f
-            if (moved || needsRedraw || renderer.minuteChanged()) {
+            val animating = cfg.effect != 0 && !saver
+            if (moved || needsRedraw || animating || renderer.minuteChanged()) {
                 draw()
                 lastDrawX = curX
                 lastDrawY = curY
@@ -145,7 +151,11 @@ class DepthWallpaperService : WallpaperService() {
             }
             val canvas = locked ?: return
             try {
-                renderer.draw(canvas, cfg.copy(on = cfg.on && clockVisible()), curX, curY)
+                val shown = cfg.copy(
+                    on = cfg.on && clockVisible(),
+                    effect = if (saver) 0 else cfg.effect
+                )
+                renderer.draw(canvas, shown, curX, curY)
             } finally {
                 holder.unlockCanvasAndPost(canvas)
             }
