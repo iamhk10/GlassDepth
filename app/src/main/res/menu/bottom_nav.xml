@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
+        android:id="@+id/nav_cats"
+        android:icon="@drawable/ic_grid"
+        android:title="Categories" />
+    <item
         android:id="@+id/nav_wall"
-        android:icon="@drawable/ic_wallpaper"
-        android:title="Wallpapers" />
+        android:icon="@drawable/ic_explore"
+        android:title="Explore" />
     <item
         android:id="@+id/nav_widgets"
         android:icon="@drawable/ic_widgets"
