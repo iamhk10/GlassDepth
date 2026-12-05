@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_background">#101A3A</color>
-    <color name="screen_top">#000000</color>
-    <color name="screen_mid">#000000</color>
-    <color name="screen_bottom">#000000</color>
-    <color name="accent">#0A84FF</color>
-    <color name="on_accent">#FFFFFF</color>
-    <color name="ios_card">#1C1C1E</color>
-    <color name="ios_sep">#38383A</color>
-    <color name="ios_bar">#F2161618</color>
-    <color name="text_primary">#FFFFFFFF</color>
-    <color name="text_secondary">#99EBEBF5</color>
+    <color name="screen_top">#131314</color>
+    <color name="screen_mid">#131314</color>
+    <color name="screen_bottom">#1E1F22</color>
+    <color name="accent">#A8C7FA</color>
+    <color name="on_accent">#062E6F</color>
+    <color name="dx_surface">#1E1F22</color>
+    <color name="dx_surface2">#2B2D31</color>
+    <color name="dx_pill">#2F4A73</color>
+    <color name="text_primary">#FFE3E3E3</color>
+    <color name="text_secondary">#FFC4C7CF</color>
 </resources>
