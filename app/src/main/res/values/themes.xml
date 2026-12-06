@@ -4,10 +4,17 @@
         <item name="colorPrimary">@color/accent</item>
         <item name="colorOnPrimary">@color/on_accent</item>
         <item name="colorSecondaryContainer">@color/dx_pill</item>
-        <item name="colorOnSecondaryContainer">#D6E3FF</item>
+        <item name="colorOnSecondaryContainer">#FFFFFF</item>
         <item name="colorSurface">@color/screen_top</item>
         <item name="android:windowBackground">@drawable/bg_screen</item>
         <item name="android:statusBarColor">@color/screen_top</item>
         <item name="android:navigationBarColor">@color/screen_bottom</item>
+    </style>
+
+    <!-- Red pill behind the selected tab of the floating bottom bar -->
+    <style name="Dx.NavIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/accent</item>
+        <item name="android:width">64dp</item>
+        <item name="android:height">46dp</item>
     </style>
 </resources>
