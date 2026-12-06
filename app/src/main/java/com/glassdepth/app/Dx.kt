@@ -13,16 +13,16 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.view.animation.DecelerateInterpolator
 
-/** Colours and small view helpers shared by all screens (dark Material look). */
+/** Colours and small view helpers shared by all screens (black AMOLED look with a red accent). */
 object Dx {
-    val BG = 0xFF131314.toInt()
-    val SURFACE = 0xFF1E1F22.toInt()
-    val SURFACE2 = 0xFF2B2D31.toInt()
-    val ACCENT = 0xFFA8C7FA.toInt()
-    val ON_ACCENT = 0xFF062E6F.toInt()
-    val PILL = 0xFF2F4A73.toInt()
-    val TEXT = 0xFFE3E3E3.toInt()
-    val MUTED = 0xFFC4C7CF.toInt()
+    val BG = 0xFF000000.toInt()
+    val SURFACE = 0xFF111113.toInt()
+    val SURFACE2 = 0xFF1D1D20.toInt()
+    val ACCENT = 0xFFFF0A3C.toInt()
+    val ON_ACCENT = 0xFF000000.toInt()
+    val PILL = 0xFF3A0B16.toInt()
+    val TEXT = 0xFFFFFFFF.toInt()
+    val MUTED = 0xFFA9A9B2.toInt()
     val HEART = 0xFFFF5C8A.toInt()
 
     fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density).toInt()

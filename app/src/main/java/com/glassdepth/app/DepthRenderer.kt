@@ -159,7 +159,7 @@ class DepthRenderer(private val ctx: Context) {
                 canvas.save()
                 canvas.translate(clX + offX, clY)
                 canvas.scale(sz, sz, w / 2f, cy)
-                ClockPainter.draw(canvas, w.toFloat(), h.toFloat(), cfg.style, hh, mm, label, cfg.color, cy)
+                ClockPainter.draw(canvas, w.toFloat(), h.toFloat(), cfg.style, hh, mm, label, cfg.color, cy, cfg.color2)
                 canvas.restore()
             }
         }

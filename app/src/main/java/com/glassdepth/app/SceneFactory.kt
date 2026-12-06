@@ -34,7 +34,7 @@ object SceneFactory {
     @Volatile private var galleryCat = IntArray(0)
 
     /** Default clock look for a scene, like the reference wallpapers. */
-    class Look(val style: Int, val color: Int, val y: Int, val effect: Int = 0)
+    class Look(val style: Int, val color: Int, val y: Int, val effect: Int = 0, val color2: Int = 0)
 
     private const val BASE = 12
     private val W = Color.WHITE

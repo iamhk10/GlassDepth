@@ -17,6 +17,7 @@ data class GlassStyle(
 data class WallCfg(
     val style: Int = 0,
     val color: Int = 0xFFFFFFFF.toInt(),
+    val color2: Int = 0,       // second colour for the Duo clocks, 0 = pick one automatically
     val y: Int = 34,
     val on: Boolean = true,
     val parallax: Int = 60,
@@ -112,6 +113,7 @@ object Prefs {
         return WallCfg(
             style = p.getInt("wp_style", 0),
             color = p.getInt("wp_color", 0xFFFFFFFF.toInt()),
+            color2 = p.getInt("wp_color2", 0),
             y = p.getInt("wp_clock_y", 34),
             on = p.getBoolean("wp_clock_on", true),
             parallax = p.getInt("wp_parallax", 60),
@@ -129,6 +131,7 @@ object Prefs {
         sp(c).edit()
             .putInt("wp_style", w.style)
             .putInt("wp_color", w.color)
+            .putInt("wp_color2", w.color2)
             .putInt("wp_clock_y", w.y)
             .putBoolean("wp_clock_on", w.on)
             .putInt("wp_parallax", w.parallax)

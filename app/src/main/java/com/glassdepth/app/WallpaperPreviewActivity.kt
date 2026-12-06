@@ -165,7 +165,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         if (sceneId >= 0) {
             val look = SceneFactory.look(sceneId)
             cfg = cfg.copy(
-                style = look.style, color = look.color, y = look.y, on = true,
+                style = look.style, color = look.color, color2 = look.color2, y = look.y, on = true,
                 effect = look.effect, size = 100, x = 50
             )
             title = SceneFactory.NAMES[sceneId]
@@ -378,7 +378,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         chips.forEachIndexed { i, t ->
             val on = i == selected
             t.background = Dx.rounded(this, if (on) Dx.PILL else Dx.SURFACE2, 20)
-            t.setTextColor(if (on) 0xFFD6E3FF.toInt() else Dx.MUTED)
+            t.setTextColor(if (on) 0xFFFFFFFF.toInt() else Dx.MUTED)
         }
     }
 
@@ -415,7 +415,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
     private fun colorSection(): View {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         palette.forEach { color ->
-            val v = View(this).apply { setOnClickListener { update(cfg.copy(color = color)); paintDots() } }
+            val v = View(this).apply { setOnClickListener { update(cfg.copy(color = color, color2 = 0)); paintDots() } }
             row.addView(v, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) })
             colorDots.add(v)
         }

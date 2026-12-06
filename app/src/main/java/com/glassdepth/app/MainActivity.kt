@@ -42,6 +42,12 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.statusBars())
             v.setPadding(0, bars.top, 0, 0)
+            // the floating bar sits above the system gesture bar
+            val sys = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+            val navView = v.findViewById<View>(R.id.nav)
+            val lp = navView.layoutParams as android.widget.LinearLayout.LayoutParams
+            lp.bottomMargin = Dx.dp(this, 10) + sys.bottom
+            navView.layoutParams = lp
             insets
         }
 
@@ -106,6 +112,22 @@ class MainActivity : AppCompatActivity() {
     fun firstSceneOf(cat: String): Int {
         for (i in 0 until SceneFactory.NAMES.size) if (SceneFactory.CATEGORIES[SceneFactory.category(i)] == cat) return i
         return -1
+    }
+
+    /** Built-in scene ids of a category, at most [max], used for the rows on the Collection screen. */
+    fun scenesOf(cat: String, max: Int): List<Int> {
+        val out = ArrayList<Int>()
+        for (i in 0 until SceneFactory.NAMES.size) {
+            if (SceneFactory.CATEGORIES[SceneFactory.category(i)] == cat) {
+                out.add(i)
+                if (out.size >= max) break
+            }
+        }
+        return out
+    }
+
+    fun openScene(id: Int) {
+        startActivity(android.content.Intent(this, WallpaperPreviewActivity::class.java).putExtra("scene", id))
     }
 
     fun onCatalogChanged() {

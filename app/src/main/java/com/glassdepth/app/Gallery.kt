@@ -26,7 +26,7 @@ object Gallery {
 
     private class Meta(
         val name: String, val cat: String, val style: Int, val color: Int,
-        val y: Int, val effect: Int, val isNew: Boolean
+        val y: Int, val effect: Int, val isNew: Boolean, val color2: Int = 0
     )
 
     private var lines: List<String> = emptyList()
@@ -49,7 +49,8 @@ object Gallery {
                 out.add(
                     Meta(
                         o.getString("n"), o.optString("c", "More"), o.optInt("s", 0),
-                        parse(o.optString("k", "#FFFFFFFF")), o.optInt("y", 32), o.optInt("e", 0), o.optInt("w", 0) == 1
+                        parse(o.optString("k", "#FFFFFFFF")), o.optInt("y", 32), o.optInt("e", 0), o.optInt("w", 0) == 1,
+                        if (o.has("k2")) parse(o.getString("k2")) else 0
                     )
                 )
             }
@@ -68,7 +69,7 @@ object Gallery {
 
     fun look(i: Int): SceneFactory.Look {
         val m = metas.getOrNull(i) ?: return SceneFactory.Look(0, Color.WHITE, 32)
-        return SceneFactory.Look(m.style, m.color, m.y, m.effect)
+        return SceneFactory.Look(m.style, m.color, m.y, m.effect, m.color2)
     }
 
     fun build(i: Int, w: Int, h: Int): Pair<Bitmap, Bitmap> {

@@ -96,7 +96,7 @@ object Thumbs {
         val look = SceneFactory.look(id)
         ClockPainter.draw(
             c, w.toFloat(), h.toFloat(), look.style, "10", "42", "Fri, 04 Dec",
-            look.color, h * look.y / 100f
+            look.color, h * look.y / 100f, look.color2
         )
         c.drawBitmap(pair.second, 0f, 0f, null)
         pair.first.recycle()
