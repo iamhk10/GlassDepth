@@ -156,6 +156,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         setContentView(R.layout.activity_preview)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
 
+        Gallery.init(this)
         sceneId = intent.getIntExtra("scene", -1)
         userId = intent.getIntExtra("user", -1)
         packId = intent.getStringExtra("pack")
@@ -221,7 +222,8 @@ class WallpaperPreviewActivity : AppCompatActivity() {
                 }
             } else if (sceneId >= 0) {
                 val dm = resources.displayMetrics
-                val w = 720
+                // Built at the real screen size (at least 1080 wide) so the wallpaper stays sharp.
+                val w = dm.widthPixels.coerceIn(1080, 1440)
                 val h = (w * dm.heightPixels.toFloat() / dm.widthPixels).toInt()
                 val pair = SceneFactory.build(sceneId, w, h)
                 b = pair.first

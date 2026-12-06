@@ -3,7 +3,11 @@ package com.glassdepth.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.util.LruCache
+import java.io.File
+import java.io.FileOutputStream
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.Executors
@@ -15,7 +19,41 @@ import java.util.concurrent.Executors
 object Thumbs {
     private val main = Handler(Looper.getMainLooper())
     private val pool = Executors.newFixedThreadPool(2)
-    private val scenes = HashMap<Int, Bitmap>()
+    /** Memory cache for gallery thumbnails, about 40 MB. Older ones come back from the disk cache. */
+    private val scenes = object : LruCache<Int, Bitmap>(40 * 1024 * 1024) {
+        override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
+    }
+    private var appCtx: Context? = null
+    private var version = 0L
+
+    /** Call once from MainActivity. Needed for the disk cache. */
+    fun init(ctx: Context) {
+        if (appCtx != null) return
+        appCtx = ctx.applicationContext
+        version = try {
+            val c = ctx.applicationContext
+            @Suppress("DEPRECATION")
+            c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode
+        } catch (e: Exception) {
+            0L
+        }
+        // Remove thumbnails left by older builds.
+        pool.execute {
+            try {
+                val dir = File(ctx.applicationContext.cacheDir, "gthumbs")
+                dir.listFiles()?.forEach { if (!it.name.startsWith("v${version}_")) it.delete() }
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+    }
+
+    private fun cacheFile(id: Int): File? {
+        val c = appCtx ?: return null
+        val dir = File(c.cacheDir, "gthumbs")
+        if (!dir.exists()) dir.mkdirs()
+        return File(dir, "v${version}_$id.jpg")
+    }
     private val packs = HashMap<String, Bitmap>()
     private val users = HashMap<Int, Bitmap>()
     private val busy = HashSet<String>()
@@ -34,26 +72,41 @@ object Thumbs {
     }
 
     fun scene(id: Int, done: (Bitmap) -> Unit) {
-        scenes[id]?.let { done(it); return }
+        scenes.get(id)?.let { done(it); return }
         if (!busy.add("s$id")) {
             main.postDelayed({ scene(id, done) }, 250)
             return
         }
-        once("s$id", {
-            val w = 270
-            val h = 585
-            val pair = SceneFactory.build(id, w, h)
-            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val c = Canvas(out)
-            c.drawBitmap(pair.first, 0f, 0f, null)
-            val look = SceneFactory.look(id)
-            ClockPainter.draw(
-                c, w.toFloat(), h.toFloat(), look.style, "10", "42", "Fri, 04 Dec",
-                look.color, h * look.y / 100f
-            )
-            c.drawBitmap(pair.second, 0f, 0f, null)
-            out
-        }, { scenes[id] = it }, done)
+        once("s$id", { loadScene(id) }, { scenes.put(id, it) }, done)
+    }
+
+    /** Disk cache first; otherwise draw the scene with its clock and save the result. */
+    private fun loadScene(id: Int): Bitmap {
+        val file = cacheFile(id)
+        if (file != null && file.exists()) {
+            val cached = BitmapFactory.decodeFile(file.absolutePath)
+            if (cached != null) return cached
+        }
+        val w = 400
+        val h = 867
+        val pair = SceneFactory.build(id, w, h)
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawBitmap(pair.first, 0f, 0f, null)
+        val look = SceneFactory.look(id)
+        ClockPainter.draw(
+            c, w.toFloat(), h.toFloat(), look.style, "10", "42", "Fri, 04 Dec",
+            look.color, h * look.y / 100f
+        )
+        c.drawBitmap(pair.second, 0f, 0f, null)
+        pair.first.recycle()
+        pair.second.recycle()
+        try {
+            if (file != null) FileOutputStream(file).use { out.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        } catch (e: Exception) {
+            // the cache is optional
+        }
+        return out
     }
 
     fun pack(ctx: Context, p: Catalog.Pack, done: (Bitmap) -> Unit) {

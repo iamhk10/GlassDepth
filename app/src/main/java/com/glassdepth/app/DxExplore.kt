@@ -193,7 +193,13 @@ class DxExplore(
         }.start()
     }
 
-    fun categories(): List<String> = (SceneFactory.CATEGORIES + packs.map { it.category }).distinct()
+    private val FIRST = listOf("Anime", "Superhero", "Movie", "Sports", "Landscape", "Nature", "Animals", "Vehicles", "Moto", "God", "Free design")
+
+    /** Category order for the Collection screen: the main ones first, then the rest. */
+    fun categories(): List<String> {
+        val all = (SceneFactory.CATEGORIES + packs.map { it.category }).distinct()
+        return FIRST.filter { it in all } + all.filter { it !in FIRST }
+    }
 
     private fun all(): List<Item> {
         val out = mutableListOf<Item>()
@@ -203,7 +209,7 @@ class DxExplore(
                 Item(
                     i.toString(), SceneFactory.NAMES[i], SceneFactory.CATEGORIES[SceneFactory.category(i)],
                     SCENE, scene = i, effect = SceneFactory.look(i).effect != 0,
-                    isNew = i >= SceneFactory.NAMES.size - 6
+                    isNew = SceneFactory.isNew(i)
                 )
             )
         }
@@ -282,7 +288,7 @@ class DxExplore(
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val colW = (ctx.resources.displayMetrics.widthPixels - dp(20) - dp(24)) / 2
             val card = FrameLayout(ctx)
-            card.layoutParams = RecyclerView.LayoutParams(-1, (colW / 0.56f).toInt()).apply {
+            card.layoutParams = RecyclerView.LayoutParams(-1, (colW * 1.9f).toInt()).apply {
                 setMargins(dp(6), dp(6), dp(6), dp(6))
             }
             card.background = Dx.rounded(ctx, Dx.SURFACE, 22)

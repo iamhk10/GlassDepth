@@ -23,7 +23,7 @@ import kotlin.math.abs
 class DxCategories(private val a: MainActivity, private val onOpen: (String) -> Unit) {
 
     private val ctx: Context = a
-    private var names: List<String> = SceneFactory.CATEGORIES
+    private var names: List<String> = a.categoryNames()
     private val list = RecyclerView(ctx)
     private val adapter = Adapter()
 

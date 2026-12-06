@@ -19,11 +19,19 @@ import kotlin.math.sin
  */
 object SceneFactory {
 
-    val NAMES = listOf(
+    private val BASE_NAMES = listOf(
         "Dusk peaks", "Pine night", "Desert gold", "Neon city",
         "Ocean moon", "Aurora", "Crimson haze", "Mint hills",
         "Rose dusk", "Deep space", "Snow peaks", "Sunset city"
     ) + MoreScenes.NAMES
+
+    /** Scenes drawn by code first, then the big gallery (Gallery.kt) that is read from assets/scenes.jsonl. */
+    val BASE_COUNT = BASE_NAMES.size
+
+    @Volatile var NAMES: List<String> = BASE_NAMES
+        private set
+
+    @Volatile private var galleryCat = IntArray(0)
 
     /** Default clock look for a scene, like the reference wallpapers. */
     class Look(val style: Int, val color: Int, val y: Int, val effect: Int = 0)
@@ -38,7 +46,26 @@ object SceneFactory {
         Look(12, W, 34), Look(11, 0xFFA78BFA.toInt(), 30, 5), Look(8, 0xFF2B3A5A.toInt(), 30, 2), Look(6, W, 34)
     )
 
-    val CATEGORIES = listOf("Nature", "City", "Space", "Animals", "Vehicles", "Night", "Minimal")
+    @Volatile var CATEGORIES: List<String> = listOf("Nature", "City", "Space", "Animals", "Vehicles", "Night", "Minimal")
+        private set
+
+    /** Called once by Gallery after it has read the asset file. */
+    @Synchronized
+    fun attach(names: List<String>, cats: List<String>) {
+        val c = CATEGORIES.toMutableList()
+        val idx = IntArray(cats.size)
+        for (i in cats.indices) {
+            var k = c.indexOf(cats[i])
+            if (k < 0) {
+                c.add(cats[i])
+                k = c.size - 1
+            }
+            idx[i] = k
+        }
+        galleryCat = idx
+        CATEGORIES = c
+        NAMES = BASE_NAMES + names
+    }
 
     private val SCENE_CAT = intArrayOf(
         0, 0, 0, 1, 0, 5, 6, 6, 6, 2, 0, 1,          // built-in 0..11
@@ -46,12 +73,21 @@ object SceneFactory {
         0, 1, 5                                        // sakura tree, rainy street, snow cabin
     )
 
-    fun category(id: Int): Int = SCENE_CAT.getOrElse(id) { 0 }
+    fun category(id: Int): Int =
+        if (id < BASE_COUNT) SCENE_CAT.getOrElse(id) { 0 } else galleryCat.getOrElse(id - BASE_COUNT) { 0 }
 
-    fun look(id: Int): Look =
-        if (id < BASE) BASE_LOOKS[id.coerceIn(0, BASE - 1)] else MoreScenes.LOOKS[(id - BASE).coerceIn(0, MoreScenes.LOOKS.size - 1)]
+    fun look(id: Int): Look = when {
+        id >= BASE_COUNT -> Gallery.look(id - BASE_COUNT)
+        id < BASE -> BASE_LOOKS[id.coerceIn(0, BASE - 1)]
+        else -> MoreScenes.LOOKS[(id - BASE).coerceIn(0, MoreScenes.LOOKS.size - 1)]
+    }
+
+    /** True for scenes that carry the NEW badge. */
+    fun isNew(id: Int): Boolean =
+        if (id >= BASE_COUNT) Gallery.isNew(id - BASE_COUNT) else id >= BASE_COUNT - 6
 
     fun build(id: Int, w: Int, h: Int): Pair<Bitmap, Bitmap> {
+        if (id >= BASE_COUNT) return Gallery.build(id - BASE_COUNT, w, h)
         val bg = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val fg = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val b = Canvas(bg)

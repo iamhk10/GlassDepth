@@ -38,7 +38,7 @@ object WallpaperStore {
     }
 
     fun save(c: Context, bg: Bitmap, fg: Bitmap?) {
-        FileOutputStream(bgFile(c)).use { bg.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        FileOutputStream(bgFile(c)).use { bg.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         if (fg != null) {
             FileOutputStream(fgFile(c)).use { fg.compress(Bitmap.CompressFormat.PNG, 100, it) }
         } else {

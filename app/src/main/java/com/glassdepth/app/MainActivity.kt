@@ -34,6 +34,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        Gallery.init(this)
+        Thumbs.init(this)
         val root = findViewById<View>(R.id.root)
         root.setBackgroundColor(Dx.BG)
         // Android 15 draws apps edge to edge, so keep content below the status bar.
@@ -92,7 +94,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---- used by the Categories and Explore screens ----
 
-    private fun categoryNames(): List<String> = explore.categories()
+    fun categoryNames(): List<String> = explore.categories()
 
     fun countIn(cat: String): Int {
         var n = 0

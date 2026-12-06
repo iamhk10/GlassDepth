@@ -226,7 +226,7 @@ class DxPages(private val a: MainActivity) {
             gravity = Gravity.CENTER_VERTICAL
         }
         top.addView(TextView(a).apply {
-            text = "HK"
+            text = "Σ"
             textSize = 18f
             setTextColor(Dx.ON_ACCENT)
             setTypeface(typeface, Typeface.BOLD)
@@ -237,7 +237,7 @@ class DxPages(private val a: MainActivity) {
             }
         }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(14) })
         val who = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        who.addView(Dx.text(a, "Himanshu Kumar Sah", 17f, Dx.TEXT, true))
+        who.addView(Dx.text(a, "ΣTΣЯПITY", 17f, Dx.TEXT, true))
         who.addView(Dx.text(a, "EEE student · Hardware, AI and exploration", 13f, Dx.MUTED), lp(-1, -2, 2))
         top.addView(who, LinearLayout.LayoutParams(0, -2, 1f))
         dev.addView(top)
