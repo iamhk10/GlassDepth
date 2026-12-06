@@ -15,10 +15,18 @@
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/nav"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/dx_surface"
+        android:layout_height="68dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_nav_pill"
+        android:elevation="8dp"
+        app:elevation="0dp"
+        app:itemActiveIndicatorStyle="@style/Dx.NavIndicator"
         app:itemIconTint="@color/dx_nav"
-        app:itemTextColor="@color/dx_nav"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/bottom_nav" />
+        app:itemPaddingBottom="0dp"
+        app:itemPaddingTop="0dp"
+        app:labelVisibilityMode="unlabeled"
+        app:menu="@menu/bottom_nav"
+        app:paddingBottomSystemWindowInsets="false" />
 </LinearLayout>
