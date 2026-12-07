@@ -3,19 +3,19 @@
     <item
         android:id="@+id/nav_cats"
         android:icon="@drawable/ic_grid"
-        android:title="Categories" />
+        android:title="Collection" />
     <item
         android:id="@+id/nav_wall"
         android:icon="@drawable/ic_explore"
-        android:title="Explore" />
+        android:title="Wallpapers" />
+    <item
+        android:id="@+id/nav_studio"
+        android:icon="@drawable/ic_studio"
+        android:title="Studio" />
     <item
         android:id="@+id/nav_widgets"
         android:icon="@drawable/ic_widgets"
         android:title="Widgets" />
-    <item
-        android:id="@+id/nav_request"
-        android:icon="@drawable/ic_request"
-        android:title="Request" />
     <item
         android:id="@+id/nav_settings"
         android:icon="@drawable/ic_settings"
