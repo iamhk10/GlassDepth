@@ -4,11 +4,11 @@
     <color name="screen_top">#000000</color>
     <color name="screen_mid">#000000</color>
     <color name="screen_bottom">#000000</color>
-    <color name="accent">#FF0A3C</color>
+    <color name="accent">#FFD60A</color>
     <color name="on_accent">#000000</color>
     <color name="dx_surface">#111113</color>
     <color name="dx_surface2">#1D1D20</color>
-    <color name="dx_pill">#3A0B16</color>
+    <color name="dx_pill">#3A3000</color>
     <color name="text_primary">#FFFFFFFF</color>
     <color name="text_secondary">#FFA9A9B2</color>
 </resources>
