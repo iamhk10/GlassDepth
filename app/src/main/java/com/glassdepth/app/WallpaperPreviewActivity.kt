@@ -73,6 +73,21 @@ class DepthPreviewView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** When true the gyro starts and stops by itself as the view appears and disappears (used by Studio). */
+    var autoTilt = false
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (autoTilt) {
+            if (isVisible) {
+                tilt.start()
+                invalidate()
+            } else {
+                tilt.stop()
+            }
+        }
+    }
+
     fun resume() {
         tilt.start()
         invalidate()

@@ -70,8 +70,8 @@ class DxCategories(private val a: MainActivity, private val onOpen: (String) -> 
             setPadding(dp(18), dp(7), dp(18), dp(7))
             background = GradientDrawable().apply {
                 cornerRadius = dp(20).toFloat()
-                setColor(0x33FF0A3C)
-                setStroke(dp(1), 0x88FF0A3C.toInt())
+                setColor((Dx.ACCENT and 0x00FFFFFF) or 0x26000000)
+                setStroke(dp(1), (Dx.ACCENT and 0x00FFFFFF) or 0x66000000)
             }
         })
         chips.addView(Dx.icon(ctx, R.drawable.ic_star, 0xFFFFC107.toInt(), 26).apply {
@@ -98,10 +98,14 @@ class DxCategories(private val a: MainActivity, private val onOpen: (String) -> 
             setPadding(dp(20), dp(22), dp(20), dp(12))
         }
         val title = Dx.text(ctx, "", 22f, Dx.TEXT, true)
-        val all = Dx.text(ctx, "View All  →", 14f, Dx.ACCENT, true).apply {
+        val all = Dx.text(ctx, "View All  →", 12f, Dx.ACCENT, true).apply {
             setPadding(dp(8), dp(6), 0, dp(6))
         }
-        head.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(title, LinearLayout.LayoutParams(-2, -2))
+        head.addView(Dx.icon(ctx, R.drawable.ic_verified, Dx.ACCENT, 20), LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+            marginStart = dp(8)
+        })
+        head.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         head.addView(all, LinearLayout.LayoutParams(-2, -2))
         root.addView(head, LinearLayout.LayoutParams(-1, -2))
         val strip = RecyclerView(ctx).apply {

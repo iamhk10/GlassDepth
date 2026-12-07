@@ -19,12 +19,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
 /**
- * Explore screen, laid out like DepthX: title and search on top, a row of six filter icons
- * (All, Shuffle, New, Favourites, Animated, My photos) and a two column grid of wallpaper cards.
+ * Wallpapers screen: title with search / My photos / grid size on top, a row of five tabs
+ * (Favorites, All, New, Animated, Random) where the selected tab shows its name in yellow,
+ * and a staggered grid of wallpaper cards. A yellow "Set As Wallpaper" button floats above the bar.
  */
 class DxExplore(
     private val a: MainActivity,
@@ -41,11 +41,14 @@ class DxExplore(
         const val PACK = 1
         const val USER = 2
         const val ADD = 3
-        val FILTER_TITLES = listOf("All", "Shuffle", "New", "Favorites", "Animated", "My photos")
-        val FILTER_ICONS = listOf(
-            R.drawable.ic_grid, R.drawable.ic_shuffle, R.drawable.ic_gift,
-            R.drawable.ic_star, R.drawable.ic_fire, R.drawable.ic_photo
+        // internal filter numbers: 0 All, 1 Random, 2 New, 3 Favorites, 4 Animated, 5 My photos
+        val FILTER_TITLES = listOf("All", "Random", "New", "Favorites", "Animated", "My photos")
+        val TAB_FILTERS = listOf(3, 0, 2, 4, 1)
+        val TAB_ICONS = listOf(
+            R.drawable.ic_heart_outline, R.drawable.ic_wallpaper, R.drawable.ic_star,
+            R.drawable.ic_fire, R.drawable.ic_shuffle
         )
+        val RATIOS = floatArrayOf(1.55f, 1.85f, 2.0f, 1.7f, 2.15f, 1.9f)
     }
 
     private val ctx: Context = a
@@ -57,11 +60,17 @@ class DxExplore(
     private val shuffleSeed = java.util.Random()
     private var seed = 1L
 
-    private val title = Dx.text(ctx, "All", 22f, Dx.TEXT, false)
+    private val title = Dx.text(ctx, "Wallpapers", 22f, Dx.TEXT, true)
+    private var span = 2
+    private val tabLabels = mutableListOf<TextView>()
+    private val tabIcons = mutableListOf<ImageView>()
+    private val tabBars = mutableListOf<View>()
+    private lateinit var setBtn: TextView
+    private lateinit var upBtn: FrameLayout
     private val search = EditText(ctx)
     private val status = Dx.text(ctx, "", 13f, Dx.MUTED)
-    private val filterCells = mutableListOf<LinearLayout>()
     private val list = RecyclerView(ctx)
+    private val gridManager = androidx.recyclerview.widget.StaggeredGridLayoutManager(2, androidx.recyclerview.widget.StaggeredGridLayoutManager.VERTICAL)
     private val adapter = CardAdapter()
     private val animated = HashSet<String>()
 
@@ -72,13 +81,13 @@ class DxExplore(
     private fun dp(v: Int) = Dx.dp(ctx, v)
 
     private fun build(): View {
-        val root = LinearLayout(ctx).apply {
+        val column = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Dx.BG)
             setPadding(0, dp(6), 0, 0)
         }
 
-        // top bar: title + search
+        // top bar: title, search, My photos, grid size
         val bar = FrameLayout(ctx)
         title.setPadding(dp(20), 0, 0, 0)
         bar.addView(title, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL or Gravity.START))
@@ -101,47 +110,121 @@ class DxExplore(
             })
         }
         bar.addView(search, FrameLayout.LayoutParams(-1, -1))
-        val searchBtn = Dx.icon(ctx, R.drawable.ic_search, Dx.TEXT, 24)
-        searchBtn.setPadding(dp(12), dp(12), dp(12), dp(12))
-        searchBtn.layoutParams = FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER_VERTICAL or Gravity.END)
-            .apply { marginEnd = dp(8) }
-        searchBtn.setOnClickListener { toggleSearch(search.visibility != View.VISIBLE) }
-        bar.addView(searchBtn)
-        root.addView(bar, LinearLayout.LayoutParams(-1, dp(56)))
-
-        // six filter icons with an underline under the selected one
-        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        FILTER_ICONS.forEachIndexed { i, res ->
-            val cell = LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(10), 0, 0)
-                setOnClickListener { setFilter(i, null) }
-            }
-            cell.addView(Dx.icon(ctx, res, Dx.MUTED, 24))
-            cell.addView(View(ctx), LinearLayout.LayoutParams(dp(28), dp(3)).apply { topMargin = dp(8) })
-            row.addView(cell, LinearLayout.LayoutParams(0, -2, 1f))
-            filterCells.add(cell)
+        val icons = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun barIcon(res: Int, tint: Int, click: () -> Unit) = Dx.icon(ctx, res, tint, 24).apply {
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            setOnClickListener { click() }
         }
-        root.addView(row, LinearLayout.LayoutParams(-1, -2))
-        root.addView(View(ctx).apply { setBackgroundColor(Dx.SURFACE2) }, LinearLayout.LayoutParams(-1, 1))
+        icons.addView(barIcon(R.drawable.ic_search, Dx.TEXT) { toggleSearch(search.visibility != View.VISIBLE) })
+        icons.addView(barIcon(R.drawable.ic_photo, Dx.ACCENT) { setFilter(5, null) })
+        val gridBtn = barIcon(R.drawable.ic_grid, Dx.TEXT) {}
+        gridBtn.setOnClickListener {
+            span = if (span == 2) 3 else 2
+            gridManager.spanCount = span
+            adapter.notifyDataSetChanged()
+        }
+        icons.addView(gridBtn)
+        bar.addView(icons, FrameLayout.LayoutParams(-2, -1, Gravity.CENTER_VERTICAL or Gravity.END).apply { marginEnd = dp(8) })
+        column.addView(bar, LinearLayout.LayoutParams(-1, dp(56)))
+
+        // five tabs: the selected one shows its name instead of the icon
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        TAB_ICONS.forEachIndexed { i, res ->
+            val cell = FrameLayout(ctx)
+            val ic = Dx.icon(ctx, res, Dx.MUTED, 24)
+            ic.layoutParams = FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
+            val label = Dx.text(ctx, FILTER_TITLES[TAB_FILTERS[i]], 13f, Dx.ACCENT, true).apply {
+                gravity = Gravity.CENTER
+                visibility = View.GONE
+            }
+            val line = View(ctx).apply { setBackgroundColor(Dx.ACCENT); visibility = View.INVISIBLE }
+            cell.addView(ic)
+            cell.addView(label, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+            cell.addView(line, FrameLayout.LayoutParams(-1, dp(2), Gravity.BOTTOM))
+            cell.setOnClickListener { setFilter(TAB_FILTERS[i], null) }
+            row.addView(cell, LinearLayout.LayoutParams(0, dp(52), 1f))
+            tabIcons.add(ic)
+            tabLabels.add(label)
+            tabBars.add(line)
+        }
+        column.addView(row, LinearLayout.LayoutParams(-1, -2))
+        column.addView(View(ctx).apply { setBackgroundColor(Dx.SURFACE2) }, LinearLayout.LayoutParams(-1, 1))
 
         status.setPadding(dp(20), dp(8), dp(20), 0)
         status.visibility = View.GONE
-        root.addView(status, LinearLayout.LayoutParams(-1, -2))
+        column.addView(status, LinearLayout.LayoutParams(-1, -2))
 
-        list.layoutManager = GridLayoutManager(ctx, 2)
+        list.layoutManager = gridManager
         list.adapter = adapter
         list.clipToPadding = false
-        list.setPadding(dp(10), dp(12), dp(10), dp(16))
+        list.setPadding(dp(10), dp(12), dp(10), dp(90))
         list.itemAnimator = null
-        root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+        list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                val first = IntArray(3)
+                gridManager.findFirstVisibleItemPositions(first)
+                val show = first[0] > 5
+                if (show != (upBtn.visibility == View.VISIBLE)) {
+                    upBtn.visibility = if (show) View.VISIBLE else View.GONE
+                }
+            }
+        })
+        column.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        // floating buttons
+        val root = FrameLayout(ctx)
+        root.addView(column, FrameLayout.LayoutParams(-1, -1))
+        setBtn = TextView(ctx).apply {
+            text = "Set As Wallpaper"
+            textSize = 15f
+            setTextColor(Dx.ON_ACCENT)
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = Dx.rounded(ctx, Dx.ACCENT, 24)
+            setPadding(dp(24), 0, dp(24), 0)
+            elevation = dp(6).toFloat()
+            setOnClickListener { setFromView() }
+        }
+        Dx.press(setBtn)
+        upBtn = FrameLayout(ctx).apply {
+            background = Dx.rounded(ctx, Dx.ACCENT, 18)
+            elevation = dp(6).toFloat()
+            visibility = View.GONE
+            addView(Dx.icon(ctx, R.drawable.ic_up, Dx.ON_ACCENT, 26).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+            })
+            setOnClickListener { list.smoothScrollToPosition(0) }
+        }
+        val btnRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        btnRow.addView(setBtn, LinearLayout.LayoutParams(-2, dp(48)))
+        btnRow.addView(upBtn, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginStart = dp(12) })
+        root.addView(btnRow, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(16) })
 
         packs = Catalog.cached(ctx)
         paintFilters()
         refreshList(true)
         refreshCatalog()
         return root
+    }
+
+    /** Opens the editor for the wallpaper in the middle of the screen. */
+    private fun setFromView() {
+        var pos = -1
+        for (xf in floatArrayOf(0.3f, 0.7f, 0.5f)) {
+            val v = list.findChildViewUnder(list.width * xf, list.height * 0.5f)
+            if (v != null) {
+                pos = list.getChildAdapterPosition(v)
+                break
+            }
+        }
+        val candidate = items.getOrNull(pos)
+        val it = if (candidate != null && candidate.kind != ADD) candidate else items.firstOrNull { it.kind != ADD }
+        if (it == null) {
+            android.widget.Toast.makeText(ctx, "Nothing to set yet.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        openItem(it)
     }
 
     private fun toggleSearch(on: Boolean) {
@@ -158,12 +241,14 @@ class DxExplore(
     }
 
     private fun paintFilters() {
-        filterCells.forEachIndexed { i, cell ->
-            val on = i == filter
-            (cell.getChildAt(0) as ImageView).setColorFilter(if (on) Dx.ACCENT else Dx.MUTED)
-            cell.getChildAt(1).background = if (on) Dx.rounded(ctx, Dx.ACCENT, 2) else null
+        val sel = TAB_FILTERS.indexOf(filter)
+        for (i in TAB_FILTERS.indices) {
+            val on = i == sel
+            tabIcons[i].visibility = if (on) View.GONE else View.VISIBLE
+            tabLabels[i].visibility = if (on) View.VISIBLE else View.GONE
+            tabBars[i].visibility = if (on) View.VISIBLE else View.INVISIBLE
         }
-        title.text = category ?: FILTER_TITLES[filter]
+        title.text = category ?: if (filter == 5) "My photos" else "Wallpapers"
     }
 
     /** Called by the Categories screen and by the filter icons. */
@@ -275,20 +360,25 @@ class DxExplore(
 
     private inner class Holder(val card: FrameLayout) : RecyclerView.ViewHolder(card) {
         val image = ImageView(ctx)
-        val name = Dx.text(ctx, "", 13f, Color.WHITE, true)
         val heart = FrameLayout(ctx)
         val heartIcon = ImageView(ctx)
         val badge = Dx.text(ctx, "NEW", 10f, Dx.ON_ACCENT, true)
+        val play = FrameLayout(ctx)
         val plus = LinearLayout(ctx)
+    }
+
+    private fun cardHeight(key: String): Int {
+        val colW = (ctx.resources.displayMetrics.widthPixels - dp(20) - span * dp(12)) / span
+        val r = RATIOS[(key.hashCode() and 0x7FFFFFFF) % RATIOS.size]
+        return (colW * r).toInt()
     }
 
     private inner class CardAdapter : RecyclerView.Adapter<Holder>() {
         override fun getItemCount() = items.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val colW = (ctx.resources.displayMetrics.widthPixels - dp(20) - dp(24)) / 2
             val card = FrameLayout(ctx)
-            card.layoutParams = RecyclerView.LayoutParams(-1, (colW * 1.9f).toInt()).apply {
+            card.layoutParams = androidx.recyclerview.widget.StaggeredGridLayoutManager.LayoutParams(-1, dp(300)).apply {
                 setMargins(dp(6), dp(6), dp(6), dp(6))
             }
             card.background = Dx.rounded(ctx, Dx.SURFACE, 22)
@@ -297,28 +387,25 @@ class DxExplore(
             h.image.scaleType = ImageView.ScaleType.CENTER_CROP
             card.addView(h.image, FrameLayout.LayoutParams(-1, -1))
 
-            val scrim = View(ctx).apply {
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.TRANSPARENT, 0xB0000000.toInt())
-                )
-            }
-            card.addView(scrim, FrameLayout.LayoutParams(-1, dp(84), Gravity.BOTTOM))
-            h.name.maxLines = 1
-            h.name.ellipsize = android.text.TextUtils.TruncateAt.END
-            card.addView(h.name, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.START).apply {
-                setMargins(dp(14), 0, dp(54), dp(14))
-            })
-
             h.heartIcon.layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER)
             h.heart.addView(h.heartIcon)
-            card.addView(h.heart, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.BOTTOM or Gravity.END).apply {
-                setMargins(0, 0, dp(10), dp(10))
+            card.addView(h.heart, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.TOP or Gravity.END).apply {
+                setMargins(0, dp(8), dp(8), 0)
             })
 
             h.badge.background = Dx.rounded(ctx, Dx.ACCENT, 8)
-            h.badge.setPadding(dp(7), dp(2), dp(7), dp(2))
-            card.addView(h.badge, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply {
-                setMargins(dp(10), dp(10), 0, 0)
+            h.badge.setPadding(dp(7), dp(3), dp(7), dp(3))
+            card.addView(h.badge, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply {
+                setMargins(dp(10), 0, 0, dp(10))
+            })
+
+            // small play button on wallpapers that have an animated effect
+            h.play.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+            h.play.addView(Dx.icon(ctx, R.drawable.ic_play, Color.WHITE, 16).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+            })
+            card.addView(h.play, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.BOTTOM or Gravity.END).apply {
+                setMargins(0, 0, dp(10), dp(10))
             })
 
             h.plus.orientation = LinearLayout.VERTICAL
@@ -336,12 +423,13 @@ class DxExplore(
             h.card.animate().cancel()
             h.card.alpha = 1f
             h.card.translationY = 0f
-            h.name.text = it.title + if (it.effect) " ✦" else ""
+            (h.card.layoutParams as ViewGroup.MarginLayoutParams).height = cardHeight(it.key)
+            h.card.contentDescription = it.title
             h.image.setImageDrawable(null)
             val isAdd = it.kind == ADD
             h.plus.visibility = if (isAdd) View.VISIBLE else View.GONE
-            h.name.visibility = if (isAdd) View.GONE else View.VISIBLE
             h.heart.visibility = if (isAdd) View.GONE else View.VISIBLE
+            h.play.visibility = if (it.effect && !isAdd) View.VISIBLE else View.GONE
             h.badge.visibility = if (it.isNew && !isAdd && it.kind != USER) View.VISIBLE else View.GONE
 
             paintHeart(h, it.key in Prefs.favKeys(ctx))
@@ -360,12 +448,7 @@ class DxExplore(
             }
 
             h.card.setOnClickListener { _ ->
-                when (it.kind) {
-                    ADD -> requestPick()
-                    SCENE -> open(Intent(ctx, WallpaperPreviewActivity::class.java).putExtra("scene", it.scene))
-                    PACK -> open(Intent(ctx, WallpaperPreviewActivity::class.java).putExtra("pack", it.pack!!.id))
-                    USER -> open(Intent(ctx, WallpaperPreviewActivity::class.java).putExtra("user", it.user))
-                }
+                if (it.kind == ADD) requestPick() else openItem(it)
             }
             h.card.setOnLongClickListener { _ ->
                 if (it.kind == USER) confirmDelete(it.user)
@@ -373,6 +456,14 @@ class DxExplore(
             }
 
             if (animated.add(it.key) && position < 12) Dx.enter(h.card, position)
+        }
+    }
+
+    private fun openItem(it: Item) {
+        when (it.kind) {
+            SCENE -> open(Intent(ctx, WallpaperPreviewActivity::class.java).putExtra("scene", it.scene))
+            PACK -> open(Intent(ctx, WallpaperPreviewActivity::class.java).putExtra("pack", it.pack!!.id))
+            USER -> open(Intent(ctx, WallpaperPreviewActivity::class.java).putExtra("user", it.user))
         }
     }
 

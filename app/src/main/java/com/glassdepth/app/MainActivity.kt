@@ -12,8 +12,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomnavigation.BottomNavigationView
 
 /**
- * App shell, laid out like DepthX: five bottom tabs (Categories, Explore, Widgets, Request, Settings),
- * Explore is the start tab. Pages are built once and cross-fade when you switch tabs.
+ * App shell: five tabs in a floating bar (Collection, Wallpapers, Studio, Widgets, Settings),
+ * Wallpapers is the start tab. Pages are built once and cross-fade when you switch tabs.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -21,6 +21,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var nav: BottomNavigationView
     private lateinit var explore: DxExplore
     private lateinit var categories: DxCategories
+    private lateinit var studio: DxStudio
     private lateinit var pages: DxPages
     private val built = HashMap<Int, View>()
     private var current: View? = null
@@ -60,13 +61,22 @@ class MainActivity : AppCompatActivity() {
             explore.setFilter(0, cat)
             nav.selectedItemId = R.id.nav_wall
         }
+        studio = DxStudio(this) { nav.selectedItemId = R.id.nav_wall }
         pages = DxPages(this)
+        // soft yellow glow under the floating bar
+        nav.outlineSpotShadowColor = Dx.ACCENT
+        nav.outlineAmbientShadowColor = Dx.ACCENT
 
         nav.setOnItemSelectedListener { item ->
             show(item.itemId)
             true
         }
         nav.selectedItemId = R.id.nav_wall
+        if (savedInstanceState == null) {
+            val splash = DxSplash(this)
+            addContentView(splash, android.view.ViewGroup.LayoutParams(-1, -1))
+            splash.start()
+        }
         UpdateChecker.check(this, false)
     }
 
@@ -79,8 +89,8 @@ class MainActivity : AppCompatActivity() {
         when (id) {
             R.id.nav_cats -> categories.view
             R.id.nav_wall -> explore.view
+            R.id.nav_studio -> studio.view
             R.id.nav_widgets -> pages.widgets()
-            R.id.nav_request -> pages.request()
             else -> pages.settings()
         }.also { box.addView(it, FrameLayout.LayoutParams(-1, -1)); it.visibility = View.GONE }
     }
@@ -90,6 +100,7 @@ class MainActivity : AppCompatActivity() {
         val old = current
         if (old === next) return
         current = next
+        if (id == R.id.nav_studio) studio.onShown()
         next.alpha = 0f
         next.visibility = View.VISIBLE
         next.animate().alpha(1f).setDuration(220).start()
@@ -128,6 +139,10 @@ class MainActivity : AppCompatActivity() {
 
     fun openScene(id: Int) {
         startActivity(android.content.Intent(this, WallpaperPreviewActivity::class.java).putExtra("scene", id))
+    }
+
+    fun openStudio() {
+        nav.selectedItemId = R.id.nav_studio
     }
 
     fun onCatalogChanged() {

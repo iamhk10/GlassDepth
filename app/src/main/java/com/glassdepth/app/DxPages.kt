@@ -11,13 +11,14 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
-/** Widgets, Request and Settings screens, in the same dark Material look as Explore. */
+/** Widgets and Settings screens. */
 class DxPages(private val a: MainActivity) {
 
     private fun dp(v: Int) = Dx.dp(a, v)
@@ -131,61 +132,115 @@ class DxPages(private val a: MainActivity) {
         }
     }
 
-    // ---------------- request ----------------
-
-    fun request(): View {
-        val (sv, col) = page("Request", "Tell me which wallpaper or widget you want next.")
-        val g = card(col)
-        val box = field("Example: a cricket stadium wallpaper with rain", 5)
-        g.addView(box, lp(-1, -2))
-        g.addView(pill("Send request", true) {
-            val text = box.text.toString().trim()
-            if (text.isEmpty()) {
-                Toast.makeText(a, "Write your idea first", Toast.LENGTH_SHORT).show()
-            } else {
-                val q = Uri.encode("Request: " + text.take(40))
-                openLink("https://github.com/${UpdateChecker.REPO}/issues/new?title=$q&body=" + Uri.encode(text))
-            }
-        }, lp(-1, -2, 14))
-        g.addView(
-            Dx.text(a, "This opens GitHub with your idea filled in. You need a free GitHub account to send it.", 12f, Dx.MUTED),
-            lp(-1, -2, 12)
-        )
-        return sv
-    }
-
     // ---------------- settings ----------------
 
     private lateinit var cityStatus: TextView
     private lateinit var updateStatus: TextView
 
+    /** A rounded card with an icon, a title and an arrow. Tap it to open or close the body below. */
+    private fun expandable(col: LinearLayout, iconRes: Int, title: String): LinearLayout {
+        val card = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            background = Dx.rounded(a, Dx.SURFACE, 22)
+        }
+        val head = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(18), dp(16), dp(18))
+        }
+        head.addView(Dx.icon(a, iconRes, Dx.ACCENT, 22), LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(16) })
+        head.addView(Dx.text(a, title, 15f, Dx.TEXT, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val arrow = Dx.icon(a, R.drawable.ic_chevron, Dx.MUTED, 24)
+        head.addView(arrow, LinearLayout.LayoutParams(dp(24), dp(24)))
+        val body = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), 0, dp(18), dp(18))
+            visibility = View.GONE
+        }
+        head.setOnClickListener {
+            val open = body.visibility != View.VISIBLE
+            body.visibility = if (open) View.VISIBLE else View.GONE
+            arrow.animate().rotation(if (open) 180f else 0f).setDuration(180).start()
+        }
+        Dx.press(head)
+        card.addView(head)
+        card.addView(body)
+        col.addView(card, lp(-1, -2, 0, 0, 12))
+        return body
+    }
+
     fun settings(): View {
-        val (sv, col) = page("Settings", "Everything stays on your phone. No account, no ads.")
+        val col = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(20), dp(16), dp(32))
+        }
+        val sv = ScrollView(a).apply {
+            setBackgroundColor(Dx.BG)
+            isVerticalScrollBarEnabled = false
+            addView(col)
+        }
 
-        section(col, "Weather city")
-        val g1 = card(col)
-        g1.addView(Dx.text(a, "Used by the weather widget. Weather comes from Open-Meteo, which is free.", 13f, Dx.MUTED), lp(-1, -2, 0, 0, 10))
+        // title, "All free" chip and a star
+        col.addView(Dx.text(a, "Settings", 26f, Dx.TEXT, true).apply { gravity = Gravity.CENTER }, lp(-1, -2))
+        val chips = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        chips.addView(TextView(a).apply {
+            text = "All free"
+            textSize = 12f
+            setTextColor(Dx.ACCENT)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor((Dx.ACCENT and 0x00FFFFFF) or 0x26000000)
+                setStroke(dp(1), (Dx.ACCENT and 0x00FFFFFF) or 0x66000000)
+            }
+        })
+        chips.addView(Dx.icon(a, R.drawable.ic_star, 0xFFFFC107.toInt(), 24), LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginStart = dp(10) })
+        col.addView(chips, lp(-1, -2, 10, 0, 20))
+
+        // everything is free
+        val free = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor((Dx.ACCENT and 0x00FFFFFF) or 0x1F000000)
+                setStroke(dp(2), (Dx.ACCENT and 0x00FFFFFF) or 0x99000000.toInt())
+            }
+        }
+        free.addView(FrameLayout(a).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Dx.ACCENT) }
+            addView(Dx.icon(a, R.drawable.ic_check, Dx.ON_ACCENT, 22).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
+            })
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(14) })
+        val ft = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        ft.addView(Dx.text(a, "Everything is free", 15f, Dx.TEXT, true))
+        ft.addView(Dx.text(a, "No ads, no account, no payment", 12f, Dx.MUTED))
+        free.addView(ft, LinearLayout.LayoutParams(0, -2, 1f))
+        free.addView(TextView(a).apply {
+            text = "Free"
+            textSize = 11f
+            setTextColor(Dx.ON_ACCENT)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            background = Dx.rounded(a, Dx.ACCENT, 14)
+        })
+        col.addView(free, lp(-1, -2, 0, 0, 12))
+
+        // App & Permission: weather city + battery
+        val perm = expandable(col, R.drawable.ic_shield, "App & Permission")
+        perm.addView(Dx.text(a, "Weather city", 14f, Dx.TEXT, true))
+        perm.addView(Dx.text(a, "Used by the weather widget. Weather comes from Open-Meteo, which is free.", 12f, Dx.MUTED), lp(-1, -2, 2, 0, 10))
         val input = field("City name")
-        g1.addView(input, lp(-1, -2))
-        g1.addView(pill("Search and save", true) { searchCity(input.text.toString().trim()) }, lp(-1, -2, 12))
-        cityStatus = Dx.text(a, if (Prefs.hasCity(a)) "Saved: ${Prefs.city(a)}" else "No city yet", 13f, Dx.ACCENT)
-        g1.addView(cityStatus, lp(-1, -2, 10))
-
-        section(col, "Lock screen clock")
-        val g2 = card(col)
-        g2.addView(
-            Dx.text(
-                a,
-                "Your phone draws its own clock on the lock screen, so two clocks can show. " +
-                    "In the wallpaper editor open Transform and pick Clock on: Home to keep only the phone clock, " +
-                    "or turn the phone's lock screen clock off and pick Lock or Both.", 13f, Dx.MUTED
-            )
-        )
-
-        section(col, "Battery")
-        val g3 = card(col)
-        g3.addView(Dx.text(a, "If widgets update late or the wallpaper stops, set GlassDepth to unrestricted battery use.", 13f, Dx.MUTED), lp(-1, -2, 0, 0, 12))
-        g3.addView(pill("Open battery settings", false) {
+        perm.addView(input, lp(-1, -2))
+        perm.addView(pill("Search and save", true) { searchCity(input.text.toString().trim()) }, lp(-1, -2, 12))
+        cityStatus = Dx.text(a, if (Prefs.hasCity(a)) "Saved: ${Prefs.city(a)}" else "No city yet", 12f, Dx.ACCENT)
+        perm.addView(cityStatus, lp(-1, -2, 8, 0, 16))
+        perm.addView(Dx.text(a, "Battery", 14f, Dx.TEXT, true))
+        perm.addView(Dx.text(a, "If widgets update late or the wallpaper stops, set GlassDepth to unrestricted battery use.", 12f, Dx.MUTED), lp(-1, -2, 2, 0, 10))
+        perm.addView(pill("Open battery settings", false) {
             try {
                 a.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             } catch (e: ActivityNotFoundException) {
@@ -193,34 +248,75 @@ class DxPages(private val a: MainActivity) {
             }
         }, lp(-1, -2))
 
-        section(col, "Updates")
-        val gu = card(col)
-        gu.addView(Dx.text(a, "Installed: ${UpdateChecker.installedName(a)}", 15f, Dx.TEXT))
-        updateStatus = Dx.text(a, "You get a popup here when a new version is out.", 13f, Dx.MUTED)
-        gu.addView(updateStatus, lp(-1, -2, 4, 0, 12))
-        gu.addView(pill("Check for updates", false) {
+        // Clock Settings
+        val clock = expandable(col, R.drawable.ic_clock, "Clock Settings")
+        clock.addView(
+            Dx.text(
+                a,
+                "Your phone draws its own clock on the lock screen, so two clocks can show. " +
+                    "Open Studio, go to Transform and pick Clock on: Home to keep only the phone clock, " +
+                    "or turn the phone's lock screen clock off and pick Lock or Both.", 12f, Dx.MUTED
+            ), lp(-1, -2, 0, 0, 12)
+        )
+        clock.addView(pill("Open Studio", true) { a.openStudio() }, lp(-1, -2))
+
+        // Animation Settings
+        val anim = expandable(col, R.drawable.ic_sparkle, "Animation Settings")
+        anim.addView(Dx.text(a, "Falling effect on the wallpaper. It pauses by itself when battery saver is on.", 12f, Dx.MUTED), lp(-1, -2, 0, 0, 10))
+        val fxRow = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+        val fxChips = mutableListOf<TextView>()
+        fun paintFx() {
+            val cur = Prefs.wall(a).effect
+            fxChips.forEachIndexed { i, c ->
+                val on = i == cur
+                c.setTextColor(if (on) Dx.ON_ACCENT else Dx.TEXT)
+                c.background = Dx.rounded(a, if (on) Dx.ACCENT else Dx.SURFACE2, 18)
+            }
+        }
+        Effects.NAMES.forEachIndexed { i, n ->
+            val c = TextView(a).apply {
+                text = n
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                setOnClickListener {
+                    Prefs.saveWall(a, Prefs.wall(a).copy(effect = i))
+                    paintFx()
+                }
+            }
+            fxRow.addView(c, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            fxChips.add(c)
+        }
+        paintFx()
+        anim.addView(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(fxRow) })
+
+        // Updates
+        val upd = expandable(col, R.drawable.ic_refresh, "Updates")
+        upd.addView(Dx.text(a, "Installed: ${UpdateChecker.installedName(a)}", 14f, Dx.TEXT))
+        updateStatus = Dx.text(a, "You get a popup here when a new version is out.", 12f, Dx.MUTED)
+        upd.addView(updateStatus, lp(-1, -2, 4, 0, 12))
+        upd.addView(pill("Check for updates", false) {
             updateStatus.text = "Checking…"
             UpdateChecker.check(a, true) { msg -> if (msg.isNotEmpty()) updateStatus.text = msg }
         }, lp(-1, -2))
 
-        section(col, "Share")
-        val gs = card(col)
-        gs.addView(Dx.text(a, "Like GlassDepth? Send it to a friend. It is free and has no ads.", 13f, Dx.MUTED), lp(-1, -2, 0, 0, 12))
-        gs.addView(pill("Share app", true) {
-            val i = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, "GlassDepth: free glass widgets and depth wallpapers, no ads.\nhttps://github.com/${UpdateChecker.REPO}/releases/latest")
+        // Support & About: about, request, developer
+        val sup = expandable(col, R.drawable.ic_help, "Support & About")
+        sup.addView(Dx.text(a, "GlassDepth", 16f, Dx.TEXT, true))
+        sup.addView(Dx.text(a, "Free forever, no ads, no tracking. Photos are cut out on your phone and never uploaded.", 12f, Dx.MUTED), lp(-1, -2, 4, 0, 16))
+        sup.addView(Dx.text(a, "Request a wallpaper or widget", 14f, Dx.TEXT, true))
+        val box = field("Example: a cricket stadium wallpaper with rain", 3)
+        sup.addView(box, lp(-1, -2, 8))
+        sup.addView(pill("Send request", true) {
+            val text = box.text.toString().trim()
+            if (text.isEmpty()) {
+                Toast.makeText(a, "Write your idea first", Toast.LENGTH_SHORT).show()
+            } else {
+                val q = Uri.encode("Request: " + text.take(40))
+                openLink("https://github.com/${UpdateChecker.REPO}/issues/new?title=$q&body=" + Uri.encode(text))
             }
-            a.startActivity(Intent.createChooser(i, "Share GlassDepth"))
-        }, lp(-1, -2))
-
-        section(col, "About")
-        val g4 = card(col)
-        g4.addView(Dx.text(a, "GlassDepth", 17f, Dx.TEXT, true))
-        g4.addView(Dx.text(a, "Free forever, no ads, no tracking. Photos are cut out on your phone and never uploaded.", 13f, Dx.MUTED), lp(-1, -2, 4))
-
-        section(col, "Developer")
-        val dev = card(col)
+        }, lp(-1, -2, 10))
+        sup.addView(Dx.text(a, "This opens GitHub with your idea filled in. You need a free GitHub account to send it.", 11f, Dx.MUTED), lp(-1, -2, 8, 0, 16))
         val top = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -238,20 +334,77 @@ class DxPages(private val a: MainActivity) {
         }, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(14) })
         val who = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
         who.addView(Dx.text(a, "ΣTΣЯПITY", 17f, Dx.TEXT, true))
-        who.addView(Dx.text(a, "EEE student · Hardware, AI and exploration", 13f, Dx.MUTED), lp(-1, -2, 2))
+        who.addView(Dx.text(a, "EEE student · Hardware, AI and exploration", 12f, Dx.MUTED), lp(-1, -2, 2))
         top.addView(who, LinearLayout.LayoutParams(0, -2, 1f))
-        dev.addView(top)
-        dev.addView(
+        sup.addView(top)
+        sup.addView(
             Dx.text(
                 a,
                 "I build free apps for everyone. GlassDepth is made with Kotlin, ML Kit and Open-Meteo, " +
-                    "and it works fully on your phone with no server and no account.", 13f, Dx.MUTED
-            ), lp(-1, -2, 14)
+                    "and it works fully on your phone with no server and no account.", 12f, Dx.MUTED
+            ), lp(-1, -2, 12)
         )
-        dev.addView(pill("GitHub · iamhk10", false) { openLink("https://github.com/iamhk10") }, lp(-1, -2, 14))
-        dev.addView(Dx.text(a, "Found a bug or want a new wallpaper or widget? Send it on GitHub. Every idea is welcome.", 12f, Dx.MUTED), lp(-1, -2, 12))
-        col.addView(Dx.text(a, "Made in India with love for Android", 12f, Dx.MUTED).apply { gravity = Gravity.CENTER }, lp(-1, -2, 20, 0, 8))
+        sup.addView(pill("GitHub · iamhk10", false) { openLink("https://github.com/iamhk10") }, lp(-1, -2, 12))
+
+        // share card
+        val share = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = Dx.rounded(a, Dx.SURFACE2, 22)
+            setOnClickListener { shareApp() }
+        }
+        Dx.press(share)
+        share.addView(FrameLayout(a).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF2F2F34.toInt()) }
+            addView(Dx.icon(a, R.drawable.ic_share, Dx.TEXT, 20).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
+            })
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
+        val st = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        st.addView(Dx.text(a, "Share it with Friend", 15f, Dx.TEXT, true))
+        st.addView(Dx.text(a, "Spread the word and help others discover amazing wallpapers", 12f, Dx.MUTED), lp(-1, -2, 2))
+        share.addView(st, LinearLayout.LayoutParams(0, -2, 1f))
+        share.addView(Dx.icon(a, R.drawable.ic_chevron_right, Dx.MUTED, 24), LinearLayout.LayoutParams(dp(24), dp(24)))
+        col.addView(share, lp(-1, -2, 4, 0, 0))
+
+        // social connect row
+        col.addView(Dx.text(a, "SOCIAL CONNECT", 11f, Dx.MUTED).apply {
+            gravity = Gravity.CENTER
+            letterSpacing = 0.15f
+        }, lp(-1, -2, 28, 0, 14))
+        val social = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fun socialIcon(res: Int, click: () -> Unit) {
+            social.addView(Dx.icon(a, res, Dx.TEXT, 26).apply {
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                setOnClickListener { click() }
+            }, LinearLayout.LayoutParams(dp(56), dp(56)))
+        }
+        socialIcon(R.drawable.ic_code) { openLink("https://github.com/iamhk10") }
+        socialIcon(R.drawable.ic_request) { openLink("https://github.com/${UpdateChecker.REPO}/issues") }
+        socialIcon(R.drawable.ic_share) { shareApp() }
+        socialIcon(R.drawable.ic_refresh) { UpdateChecker.check(a, true) }
+        col.addView(social, lp(-1, -2))
+
+        // footer
+        col.addView(Dx.text(a, "GlassDepth", 26f, Dx.TEXT, true).apply { gravity = Gravity.CENTER }, lp(-1, -2, 28))
+        col.addView(TextView(a).apply {
+            text = "Σ T Σ Я П I T Y"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF6C6C75.toInt())
+            letterSpacing = 0.3f
+        }, lp(-1, -2, 6, 0, 8))
+        col.addView(Dx.text(a, "Made in India with love for Android", 11f, Dx.MUTED).apply { gravity = Gravity.CENTER }, lp(-1, -2, 14, 0, 0))
         return sv
+    }
+
+    private fun shareApp() {
+        val i = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "GlassDepth: free glass widgets and depth wallpapers, no ads.\nhttps://github.com/${UpdateChecker.REPO}/releases/latest")
+        }
+        a.startActivity(Intent.createChooser(i, "Share GlassDepth"))
     }
 
     private fun openLink(url: String) {

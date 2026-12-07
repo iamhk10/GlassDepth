@@ -13,14 +13,14 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.view.animation.DecelerateInterpolator
 
-/** Colours and small view helpers shared by all screens (black AMOLED look with a red accent). */
+/** Colours and small view helpers shared by all screens (black AMOLED look with a yellow accent). */
 object Dx {
     val BG = 0xFF000000.toInt()
     val SURFACE = 0xFF111113.toInt()
     val SURFACE2 = 0xFF1D1D20.toInt()
-    val ACCENT = 0xFFFF0A3C.toInt()
+    val ACCENT = 0xFFFFD60A.toInt()
     val ON_ACCENT = 0xFF000000.toInt()
-    val PILL = 0xFF3A0B16.toInt()
+    val PILL = 0xFF3A3000.toInt()
     val TEXT = 0xFFFFFFFF.toInt()
     val MUTED = 0xFFA9A9B2.toInt()
     val HEART = 0xFFFF5C8A.toInt()
