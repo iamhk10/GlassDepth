@@ -278,7 +278,7 @@ class DxExplore(
         }.start()
     }
 
-    private val FIRST = listOf("Amoled", "Bold Type", "Anime", "Superhero", "Movie", "Sports", "Landscape", "Nature", "Animals", "Vehicles", "Moto", "God", "Free design")
+    private val FIRST = listOf("Amoled", "Bold Type", "Glow Lines", "Anime", "Superhero", "Movie", "Sports", "Landscape", "Nature", "Animals", "Vehicles", "Moto", "God", "Free design")
 
     /** Category order for the Collection screen: the main ones first, then the rest. */
     fun categories(): List<String> {
